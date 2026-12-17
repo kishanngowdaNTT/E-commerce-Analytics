@@ -1,0 +1,14 @@
+
+Ecommerce_analytics_dbt:
+  target: dev
+
+  outputs:
+    dev:
+      type: snowflake
+      account: "not needed"
+      user: "not needed"
+      role: ACCOUNTADMIN
+      database: ECOMMERCE_ANALYTICS_DB
+      warehouse: E_COMMERCE_ANALYTICS_WH
+      schema: DBT_DEV
+      threads: 8
