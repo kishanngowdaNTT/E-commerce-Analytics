@@ -1,0 +1,14 @@
+CHECK,STATUS,DETAIL
+Exact raw file counts,PASS,8 source CSV row counts match the agreed manifest
+Final accepted population,PASS,"40 customers, 55 products, 450 orders, 1,350 order items"
+Three lines per accepted order,PASS,Every accepted order has exactly 3 unique item IDs
+Accepted customer references,PASS,Every accepted order customer exists after Batch 002
+Accepted product references,PASS,Every accepted item product exists after Batch 002
+Accepted order references,PASS,Every accepted item order exists after Batch 002
+Order date spread 2022-2026,PASS,"{2022: 45, 2023: 75, 2024: 95, 2025: 110, 2026: 125}"
+Customer/order chronology,PASS,Registration precedes order; accepted update timestamp follows order and is not after 2026-12-20
+Product launch/order chronology,PASS,Every accepted product launch date precedes its accepted item sale
+Intentional rejection totals,PASS,59 invalid + 30 duplicate loser rows
+Rejection register source row accuracy,PASS,"All 89 register entries point to the correct CSV row, business ID and value"
+Financial reconciliation,PASS,450 accepted orders; zero differences beyond 0.01
+B1 pending references,PASS,5 pending orders; 15 items waiting for orders; 12 items waiting for products

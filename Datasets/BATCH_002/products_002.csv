@@ -1,0 +1,20 @@
+PRODUCT_ID,PRODUCT_NAME,BRAND,CATEGORY,SUB_CATEGORY,COST_PRICE,SELLING_PRICE,LAUNCH_DATE,WARRANTY_MONTHS,LAST_UPDATED_AT
+PROD040,Sports Product 040,AeroPeak,Sports,Outdoor,6851.18,712.57,2022-01-01,0,2022-01-16 00:00:00
+PROD041,Books Product 041,CoreFit,Books,Education,4172.2,8458.34,2022-03-30,12,2022-04-14 00:00:00
+PROD042,Home & Kitchen Product 042,NovaTech,Home & Kitchen,Appliances,3543.76,940.89,2022-01-01,12,2022-01-16 00:00:00
+PROD043,Fashion Product 043,UrbanNest,Fashion,Footwear,1385.67,7435.83,2022-01-01,24,2022-01-16 00:00:00
+PROD044,Home & Kitchen Product 044,UrbanNest,Home & Kitchen,Appliances,3964.21,918.73,2025-07-09,12,2025-07-24 00:00:00
+PROD045,Electronics Product 045,NovaTech,Electronics,Mobile Accessories,2012.49,1477.31,2025-09-07,6,2025-09-22 00:00:00
+PROD046,Electronics Product 046,UrbanNest,Electronics,Audio,6653.43,8925.99,2025-05-10,6,2025-05-25 00:00:00
+PROD047,Electronics Product 047,NovaTech,Electronics,Mobile Accessories,5858.75,7060.03,2025-06-06,0,2025-06-21 00:00:00
+PROD048,Fashion Product 048,PageTurner,Fashion,Clothing,6484.26,9894.85,2025-02-18,0,2025-03-05 00:00:00
+PROD049,Beauty Product 049,CoreFit,Beauty,Skincare,5774.31,1235.22,2024-11-23,0,2024-12-08 00:00:00
+PROD050,Beauty Product 050,UrbanNest,Beauty,Makeup,1227.01,965.43,2024-12-25,0,2025-01-09 00:00:00
+PROD051,Home & Kitchen Product 051,CoreFit,Home & Kitchen,Storage,5451.66,175.05,2024-12-04,24,2024-12-19 00:00:00
+PROD052,Home & Kitchen Product 052,UrbanNest,Home & Kitchen,Appliances,1124.7,3946.98,2025-05-07,0,2025-05-22 00:00:00
+PROD053,Books Product 053,UrbanNest,Books,Fiction,6076.79,5913.54,2025-08-05,24,2025-08-20 00:00:00
+PROD054,Sports Product 054,CoreFit,Sports,Outdoor,6512.7,5828.47,2025-09-17,0,2025-10-02 00:00:00
+PROD055,Sports Product 055,CoreFit,Sports,Fitness,2496.15,3569.11,2025-04-05,24,2025-04-20 00:00:00
+PROD_BAD003,Bad Zero Price,NovaTech,Electronics,Audio,100.0,0.0,2025-01-01,12,2025-01-10 10:00:00
+PROD_BAD004,Missing Category,UrbanNest,,Decor,100.0,200.0,2025-02-01,12,2025-02-10 10:00:00
+PROD055,Sports Product 055,CoreFit,Sports,Fitness,2496.15,3569.11,2025-04-05,24,2025-04-20 00:00:00

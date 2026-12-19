@@ -1,0 +1,9 @@
+BATCH_ID,ENTITY,RAW_ROWS,ACCEPTED_CANDIDATE_OR_NEW,INVALID,DUPLICATE,PENDING_REFERENCE_COUNT,NOTES
+BATCH_001,CUSTOMERS,31,28,2,1,0,28 unique customer records
+BATCH_002,CUSTOMERS,19,12,2,1,4,12 new customers + 4 updates to existing customer IDs
+BATCH_001,PRODUCTS,42,39,2,1,0,39 accepted products
+BATCH_002,PRODUCTS,19,16,2,1,0,16 new accepted products
+BATCH_001,ORDERS,328,315,8,4,5,315 candidate orders: 310 immediately valid + 5 pending customer references; plus 1 future pending order
+BATCH_002,ORDERS,146,135,7,4,0,135 accepted new orders
+BATCH_001,ORDER_ITEMS,978,945,20,10,27,945 candidate items: 918 immediately valid + 15 pending orders + 12 pending products; plus 3 future-order items
+BATCH_002,ORDER_ITEMS,429,405,16,8,0,405 accepted new items

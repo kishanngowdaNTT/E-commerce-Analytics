@@ -1,0 +1,94 @@
+{
+  "dataset_name": "Ecommerce Analytics Production Dataset v2",
+  "as_of_date": "2026-12-20",
+  "source_batches": [
+    "BATCH_001",
+    "BATCH_002"
+  ],
+  "files": {
+    "BATCH_001": {
+      "customers": 31,
+      "products": 42,
+      "orders": 328,
+      "order_items": 978
+    },
+    "BATCH_002": {
+      "customers": 19,
+      "products": 19,
+      "orders": 146,
+      "order_items": 429
+    }
+  },
+  "raw_rows_total": 1992,
+  "intentional_invalid_records": 59,
+  "intentional_duplicate_loser_records": 30,
+  "intentional_invalid_and_duplicate_total": 89,
+  "invalid_duplicate_percentage": 4.47,
+  "final_silver_targets": {
+    "customers": 40,
+    "products": 55,
+    "orders": 450,
+    "order_items": 1350
+  },
+  "final_silver_origin_split": {
+    "customers": {
+      "batch_001": 28,
+      "batch_002_new": 12
+    },
+    "products": {
+      "batch_001": 39,
+      "batch_002_new": 16
+    },
+    "orders": {
+      "batch_001": 315,
+      "batch_002": 135
+    },
+    "order_items": {
+      "batch_001": 945,
+      "batch_002": 405
+    }
+  },
+  "batch_001_pending_for_batch_002": {
+    "orders_waiting_for_customers": 5,
+    "order_items_waiting_for_orders": 15,
+    "order_items_waiting_for_products": 12
+  },
+  "batch_003_pending": {
+    "orders_waiting_for_customer_CUST041": 1,
+    "order_items_waiting_for_future_order": 3
+  },
+  "order_date_distribution": {
+    "2022": 45,
+    "2023": 75,
+    "2024": 95,
+    "2025": 110,
+    "2026": 125
+  },
+  "financial_reconciliation": {
+    "accepted_orders": 450,
+    "accepted_item_lines": 1350,
+    "item_lines_per_order": 3,
+    "failures": 0,
+    "tolerance": 0.01
+  },
+  "snapshot": {
+    "expected_rows_after_batch_002": 43,
+    "current_customers": 40,
+    "new_versions_for": [
+      "CUST001",
+      "CUST002",
+      "CUST003"
+    ],
+    "no_new_version_for": [
+      "CUST004"
+    ],
+    "tracked_columns": [
+      "CITY",
+      "STATE"
+    ]
+  },
+  "qa_status": "PASS - programmatic assertions performed against generated CSVs and documentation",
+  "qa_checks_passed": 13,
+  "qa_checks_failed": 0,
+  "rejection_register_row_accuracy": "PASS - all 89 entries verified against exact source row"
+}

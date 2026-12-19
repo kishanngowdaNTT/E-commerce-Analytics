@@ -1,4 +1,3 @@
-
 {{
     config(
         materialized = 'incremental',
@@ -51,7 +50,14 @@ new_quarantine_records AS (
     SELECT
         rejected.*,
 
-        CAST('OPEN' AS VARCHAR(20)) AS QUARANTINE_STATUS,
+        CAST(
+            CASE
+                WHEN rejected.REJECTION_TYPE = 'PENDING_REFERENCE'
+                    THEN 'OPEN'
+                ELSE 'CLOSED'
+            END
+            AS VARCHAR(20)
+        ) AS QUARANTINE_STATUS,
 
         CURRENT_TIMESTAMP()::TIMESTAMP_NTZ AS QUARANTINED_AT,
 

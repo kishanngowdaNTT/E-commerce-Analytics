@@ -1,0 +1,20 @@
+CUSTOMER_ID,CUSTOMER_NAME,GENDER,DATE_OF_BIRTH,EMAIL,CITY,STATE,POSTAL_CODE,REGISTRATION_DATE,PREFERRED_PAYMENT_METHOD,LAST_UPDATED_AT
+CUST029,Customer 029,Female,2002-09-03,customer029@example.com,Delhi,Delhi,110001,2024-01-10,UPI,2024-03-17 00:00:00
+CUST030,Customer 030,Other,1986-09-20,customer030@example.com,Mumbai,Maharashtra,400001,2024-01-14,UPI,2024-05-04 00:00:00
+CUST031,Customer 031,Other,1969-02-23,customer031@example.com,Pune,Maharashtra,411001,2024-01-04,Credit Card,2024-04-16 00:00:00
+CUST032,Customer 032,Male,1989-01-27,customer032@example.com,Hyderabad,Telangana,500001,2024-01-07,Cash on Delivery,2024-02-10 00:00:00
+CUST033,Customer 033,Other,1974-05-05,customer033@example.com,Bengaluru,Karnataka,560001,2024-01-09,UPI,2024-03-18 00:00:00
+CUST034,Customer 034,Female,1968-09-10,customer034@example.com,Chennai,Tamil Nadu,600001,2024-01-02,Cash on Delivery,2024-01-28 00:00:00
+CUST035,Customer 035,Male,1974-01-11,customer035@example.com,Hyderabad,Telangana,500001,2025-01-10,UPI,2025-04-06 00:00:00
+CUST036,Customer 036,Female,1979-03-08,customer036@example.com,Pune,Maharashtra,411001,2025-01-15,UPI,2025-02-11 00:00:00
+CUST037,Customer 037,Other,1969-01-18,customer037@example.com,Bengaluru,Karnataka,560001,2025-01-08,Debit Card,2025-03-24 00:00:00
+CUST038,Customer 038,Female,2002-05-16,customer038@example.com,Kochi,Kerala,682001,2025-01-13,UPI,2025-02-16 00:00:00
+CUST039,Customer 039,Other,1982-03-21,customer039@example.com,Mumbai,Maharashtra,400001,2025-01-01,UPI,2025-02-18 00:00:00
+CUST040,Customer 040,Other,1968-11-03,customer040@example.com,Hyderabad,Telangana,500001,2025-01-05,UPI,2025-03-21 00:00:00
+CUST001,Customer 001,Male,1989-01-06,customer001@example.com,Jaipur,Rajasthan,302001,2022-01-07,Debit Card,2023-02-11 00:00:00
+CUST002,Customer 002,Other,1975-02-27,customer002@example.com,Kochi,Kerala,682001,2022-01-09,Debit Card,2023-02-13 00:00:00
+CUST003,Customer 003,Male,1989-04-28,customer003@example.com,Jaipur,Rajasthan,302001,2022-01-03,Debit Card,2023-02-07 00:00:00
+CUST004,Customer 004 Updated,Female,1989-07-19,customer004.updated@example.com,Jaipur,Rajasthan,302001,2022-01-12,Credit Card,2023-02-16 00:00:00
+CUST_BAD003,,Female,1988-02-02,bad3@example.com,Delhi,Delhi,110001,2025-03-01,UPI,2025-03-02 10:00:00
+CUST_BAD004,Bad Email 4,Male,1992-03-03,bad4-at-example.com,Pune,Maharashtra,411001,2025-04-01,UPI,2025-04-02 10:00:00
+CUST040,Customer 040,Other,1968-11-03,customer040@example.com,Hyderabad,Telangana,500001,2025-01-12,UPI,2025-03-01 00:00:00

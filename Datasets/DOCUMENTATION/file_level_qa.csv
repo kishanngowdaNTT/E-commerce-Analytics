@@ -1,0 +1,9 @@
+FILE,ROW_COUNT,COLUMN_COUNT,HEADER_VALID,BLANK_HEADER_COUNT,BUSINESS_KEY_DUPLICATE_LOSERS,QA_STATUS
+BATCH_001/customers_001.csv,31,11,PASS,0,1,PASS - source file structure/count checked
+BATCH_001/products_001.csv,42,10,PASS,0,1,PASS - source file structure/count checked
+BATCH_001/orders_001.csv,328,16,PASS,0,4,PASS - source file structure/count checked
+BATCH_001/order_items_001.csv,978,7,PASS,0,10,PASS - source file structure/count checked
+BATCH_002/customers_002.csv,19,11,PASS,0,1,PASS - source file structure/count checked
+BATCH_002/products_002.csv,19,10,PASS,0,1,PASS - source file structure/count checked
+BATCH_002/orders_002.csv,146,16,PASS,0,4,PASS - source file structure/count checked
+BATCH_002/order_items_002.csv,429,7,PASS,0,8,PASS - source file structure/count checked

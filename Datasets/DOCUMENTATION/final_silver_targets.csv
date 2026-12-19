@@ -1,0 +1,5 @@
+ENTITY,BATCH_001_ORIGIN,BATCH_002_ORIGIN,FINAL_DISTINCT_SILVER_TARGET,NOTES
+CUSTOMERS,28,12,40,BATCH_002 includes 4 updates to existing customer IDs; 12 new IDs
+PRODUCTS,39,16,55,BATCH_002 adds PROD040-PROD055
+ORDERS,315,135,450,BATCH_001 includes 5 pending customer-reference orders recovered in BATCH_002
+ORDER_ITEMS,945,405,1350,BATCH_001 includes 27 pending-reference item rows recovered in BATCH_002

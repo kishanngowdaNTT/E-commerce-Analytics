@@ -1,0 +1,43 @@
+PRODUCT_ID,PRODUCT_NAME,BRAND,CATEGORY,SUB_CATEGORY,COST_PRICE,SELLING_PRICE,LAUNCH_DATE,WARRANTY_MONTHS,LAST_UPDATED_AT
+PROD001,Home & Kitchen Product 001,UrbanNest,Home & Kitchen,Appliances,635.67,2271.49,2022-01-03,24,2022-01-18 00:00:00
+PROD002,Books Product 002,DailyGlow,Books,Business,1501.46,3133.02,2022-04-14,0,2022-04-29 00:00:00
+PROD003,Fashion Product 003,DailyGlow,Fashion,Footwear,1486.54,2733.56,2022-01-01,12,2022-01-16 00:00:00
+PROD004,Beauty Product 004,CoreFit,Beauty,Skincare,7128.9,9812.59,2022-01-01,24,2022-01-16 00:00:00
+PROD005,Electronics Product 005,UrbanNest,Electronics,Computing,854.86,2415.8,2022-01-01,6,2022-01-16 00:00:00
+PROD006,Books Product 006,NovaTech,Books,Business,6823.18,4376.05,2022-01-01,6,2022-01-16 00:00:00
+PROD007,Sports Product 007,AeroPeak,Sports,Fitness,1981.33,4775.73,2023-01-10,6,2023-01-25 00:00:00
+PROD008,Books Product 008,CoreFit,Books,Education,1069.18,9250.1,2022-06-05,12,2022-06-20 00:00:00
+PROD009,Sports Product 009,PageTurner,Sports,Fitness,4261.08,1587.67,2022-01-29,24,2022-02-13 00:00:00
+PROD010,Home & Kitchen Product 010,UrbanNest,Home & Kitchen,Decor,7863.34,6304.81,2022-03-30,6,2022-04-14 00:00:00
+PROD011,Sports Product 011,PageTurner,Sports,Accessories,5426.24,6730.88,2023-02-09,12,2023-02-24 00:00:00
+PROD012,Home & Kitchen Product 012,UrbanNest,Home & Kitchen,Decor,3578.0,7982.62,2022-04-13,6,2022-04-28 00:00:00
+PROD013,Fashion Product 013,CoreFit,Fashion,Bags,6304.75,8407.11,2022-01-01,0,2022-01-16 00:00:00
+PROD014,Books Product 014,UrbanNest,Books,Education,2868.68,4816.43,2022-07-31,24,2022-08-15 00:00:00
+PROD015,Fashion Product 015,DailyGlow,Fashion,Clothing,4003.73,5044.26,2022-05-23,24,2022-06-07 00:00:00
+PROD016,Electronics Product 016,AeroPeak,Electronics,Computing,5114.35,868.92,2022-01-01,6,2022-01-16 00:00:00
+PROD017,Beauty Product 017,DailyGlow,Beauty,Skincare,7675.8,795.57,2022-05-02,0,2022-05-17 00:00:00
+PROD018,Fashion Product 018,DailyGlow,Fashion,Bags,3496.31,5536.17,2022-01-06,0,2022-01-21 00:00:00
+PROD019,Electronics Product 019,DailyGlow,Electronics,Computing,4443.49,4039.69,2022-01-01,0,2022-01-16 00:00:00
+PROD020,Home & Kitchen Product 020,UrbanNest,Home & Kitchen,Storage,4164.67,3753.31,2022-01-29,12,2022-02-13 00:00:00
+PROD021,Fashion Product 021,CoreFit,Fashion,Bags,7884.62,5856.92,2022-04-14,12,2022-04-29 00:00:00
+PROD022,Beauty Product 022,PageTurner,Beauty,Skincare,2980.36,2911.02,2022-01-01,0,2022-01-16 00:00:00
+PROD023,Beauty Product 023,NovaTech,Beauty,Haircare,5399.14,9321.35,2022-03-06,12,2022-03-21 00:00:00
+PROD024,Electronics Product 024,AeroPeak,Electronics,Computing,7055.83,1335.72,2022-06-17,0,2022-07-02 00:00:00
+PROD025,Home & Kitchen Product 025,CoreFit,Home & Kitchen,Appliances,451.03,8104.59,2022-03-17,12,2022-04-01 00:00:00
+PROD026,Beauty Product 026,NovaTech,Beauty,Makeup,1911.27,2106.48,2022-01-01,12,2022-01-16 00:00:00
+PROD027,Fashion Product 027,PageTurner,Fashion,Bags,4811.4,4462.45,2022-01-28,0,2022-02-12 00:00:00
+PROD028,Electronics Product 028,AeroPeak,Electronics,Computing,5633.77,2005.82,2022-06-25,6,2022-07-10 00:00:00
+PROD029,Books Product 029,PageTurner,Books,Fiction,7044.27,9794.36,2022-01-01,6,2022-01-16 00:00:00
+PROD030,Home & Kitchen Product 030,NovaTech,Home & Kitchen,Decor,7334.77,5308.01,2022-01-01,6,2022-01-16 00:00:00
+PROD031,Fashion Product 031,DailyGlow,Fashion,Footwear,4396.88,2431.83,2022-01-01,6,2022-01-16 00:00:00
+PROD032,Sports Product 032,DailyGlow,Sports,Fitness,2925.01,8590.05,2022-05-03,6,2022-05-18 00:00:00
+PROD033,Books Product 033,CoreFit,Books,Education,3513.56,6428.57,2022-11-11,0,2022-11-26 00:00:00
+PROD034,Electronics Product 034,PageTurner,Electronics,Audio,7416.58,1077.15,2022-01-01,6,2022-01-16 00:00:00
+PROD035,Sports Product 035,CoreFit,Sports,Accessories,1042.37,1577.01,2022-05-12,12,2022-05-27 00:00:00
+PROD036,Books Product 036,NovaTech,Books,Business,420.05,6766.93,2022-04-23,6,2022-05-08 00:00:00
+PROD037,Books Product 037,DailyGlow,Books,Education,1084.05,9604.4,2022-01-01,6,2022-01-16 00:00:00
+PROD038,Books Product 038,CoreFit,Books,Business,5388.86,3430.07,2022-03-22,12,2022-04-06 00:00:00
+PROD039,Electronics Product 039,CoreFit,Electronics,Mobile Accessories,2373.47,2186.31,2022-04-02,6,2022-04-17 00:00:00
+PROD_BAD001,Bad Negative Cost,NovaTech,Electronics,Audio,-100.0,200.0,2024-01-01,12,2024-01-10 10:00:00
+PROD_BAD002,Bad Warranty,UrbanNest,Home & Kitchen,Decor,100.0,200.0,2024-02-01,-2,2024-02-10 10:00:00
+PROD006,Books Product 006,NovaTech,Books,Business,6823.18,4376.05,2022-01-01,6,2022-01-16 00:00:00

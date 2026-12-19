@@ -1,0 +1,32 @@
+CUSTOMER_ID,CUSTOMER_NAME,GENDER,DATE_OF_BIRTH,EMAIL,CITY,STATE,POSTAL_CODE,REGISTRATION_DATE,PREFERRED_PAYMENT_METHOD,LAST_UPDATED_AT
+CUST001,Customer 001,Male,1989-01-06,customer001@example.com,Mumbai,Maharashtra,400001,2022-01-13,Debit Card,2022-01-27 00:00:00
+CUST002,Customer 002,Other,1975-02-27,customer002@example.com,Chennai,Tamil Nadu,600001,2022-01-10,Debit Card,2022-03-26 00:00:00
+CUST003,Customer 003,Male,1989-04-28,customer003@example.com,Delhi,Delhi,110001,2022-01-15,Debit Card,2022-02-22 00:00:00
+CUST004,Customer 004,Female,1989-07-19,customer004@example.com,Jaipur,Rajasthan,302001,2022-01-07,Credit Card,2022-03-19 00:00:00
+CUST005,Customer 005,Male,1976-02-10,customer005@example.com,Mumbai,Maharashtra,400001,2022-01-14,Cash on Delivery,2022-02-13 00:00:00
+CUST006,Customer 006,Male,2000-09-10,customer006@example.com,Hyderabad,Telangana,500001,2022-01-01,UPI,2022-03-25 00:00:00
+CUST007,Customer 007,Male,1968-02-17,customer007@example.com,Jaipur,Rajasthan,302001,2022-01-02,UPI,2022-01-06 00:00:00
+CUST008,Customer 008,Female,2004-12-07,customer008@example.com,Delhi,Delhi,110001,2022-01-14,UPI,2022-02-14 00:00:00
+CUST009,Customer 009,Female,1974-01-24,customer009@example.com,Chennai,Tamil Nadu,600001,2022-01-05,Credit Card,2022-01-10 00:00:00
+CUST010,Customer 010,Other,1989-09-23,customer010@example.com,Bengaluru,Karnataka,560001,2022-01-10,Net Banking,2022-04-27 00:00:00
+CUST011,Customer 011,Male,2004-05-28,customer011@example.com,Jaipur,Rajasthan,302001,2023-01-02,UPI,2023-03-09 00:00:00
+CUST012,Customer 012,Female,1972-12-09,customer012@example.com,Mumbai,Maharashtra,400001,2023-01-08,Debit Card,2023-01-21 00:00:00
+CUST013,Customer 013,Female,1975-04-03,customer013@example.com,Bengaluru,Karnataka,560001,2023-01-04,Credit Card,2023-01-25 00:00:00
+CUST014,Customer 014,Male,1989-01-04,customer014@example.com,Kochi,Kerala,682001,2023-01-06,Debit Card,2023-04-02 00:00:00
+CUST015,Customer 015,Other,1980-11-26,customer015@example.com,Delhi,Delhi,110001,2023-01-07,Credit Card,2023-03-09 00:00:00
+CUST016,Customer 016,Male,1975-12-10,customer016@example.com,Delhi,Delhi,110001,2023-01-11,UPI,2023-04-07 00:00:00
+CUST017,Customer 017,Female,2005-12-01,customer017@example.com,Delhi,Delhi,110001,2023-01-02,UPI,2023-01-19 00:00:00
+CUST018,Customer 018,Female,1970-01-05,customer018@example.com,Chennai,Tamil Nadu,600001,2023-01-10,Net Banking,2023-04-17 00:00:00
+CUST019,Customer 019,Other,1978-04-01,customer019@example.com,Chennai,Tamil Nadu,600001,2023-01-08,Net Banking,2023-02-19 00:00:00
+CUST020,Customer 020,Other,1995-10-09,customer020@example.com,Bengaluru,Karnataka,560001,2023-01-08,Cash on Delivery,2023-03-11 00:00:00
+CUST021,Customer 021,Female,1966-12-21,customer021@example.com,Pune,Maharashtra,411001,2024-01-02,Net Banking,2024-02-27 00:00:00
+CUST022,Customer 022,Female,1968-05-20,customer022@example.com,Mumbai,Maharashtra,400001,2024-01-07,Cash on Delivery,2024-02-18 00:00:00
+CUST023,Customer 023,Other,1996-02-02,customer023@example.com,Mumbai,Maharashtra,400001,2024-01-06,Net Banking,2024-01-23 00:00:00
+CUST024,Customer 024,Male,1980-12-16,customer024@example.com,Hyderabad,Telangana,500001,2024-01-07,Credit Card,2024-02-12 00:00:00
+CUST025,Customer 025,Male,1981-11-03,customer025@example.com,Hyderabad,Telangana,500001,2024-01-05,UPI,2024-02-16 00:00:00
+CUST026,Customer 026,Female,1976-04-01,customer026@example.com,Kochi,Kerala,682001,2024-01-12,Credit Card,2024-03-18 00:00:00
+CUST027,Customer 027,Other,1984-07-29,customer027@example.com,Jaipur,Rajasthan,302001,2024-01-05,UPI,2024-02-09 00:00:00
+CUST028,Customer 028,Female,1980-10-11,customer028@example.com,Bengaluru,Karnataka,560001,2024-01-06,Debit Card,2024-04-08 00:00:00
+CUST_BAD001,Bad Customer Email,Female,1990-05-10,not-an-email,Bengaluru,Karnataka,560001,2024-04-10,UPI,2024-04-11 10:00:00
+CUST_BAD002,Bad Customer DOB,Male,31-31-1990,bad.dob@example.com,Mumbai,Maharashtra,400001,2024-05-10,Credit Card,2024-05-11 10:00:00
+CUST028,Customer 028,Female,1980-10-11,customer028@example.com,Bengaluru,Karnataka,560001,2024-01-08,Debit Card,2024-03-18 00:00:00
