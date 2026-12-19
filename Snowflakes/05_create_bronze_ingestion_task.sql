@@ -16,25 +16,40 @@
 --     confirming Scripts 02, 03 and 04 compiled successfully.
 -- ============================================================
 
-USE DATABASE ECOMMERCE_ANALYTICS_DB;
-USE SCHEMA BRONZE;
+-- USE DATABASE ECOMMERCE_ANALYTICS_DB;
+-- USE SCHEMA BRONZE;
 
 -- 1. Create the task.
 --    CREATE OR REPLACE makes this script rerunnable.
-CREATE OR REPLACE TASK TASK_BRONZE_INGESTION
+-- CREATE OR REPLACE TASK TASK_BRONZE_INGESTION
+--     WAREHOUSE = E_COMMERCE_ANALYTICS_WH
+--     COMMENT = 'Runs the Bronze ingestion master procedure for a specified batch'
+-- AS
+--     CALL ECOMMERCE_ANALYTICS_DB.BRONZE.SP_BRONZE_INGESTION('BATCH_001');
+--------------------------
+CREATE OR REPLACE TASK
+    ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION
     WAREHOUSE = E_COMMERCE_ANALYTICS_WH
-    COMMENT = 'Runs the Bronze ingestion master procedure for a specified batch'
 AS
-    CALL ECOMMERCE_ANALYTICS_DB.BRONZE.SP_BRONZE_INGESTION('BATCH_001');
+DECLARE
+    V_BATCH_ID VARCHAR;
+BEGIN
+    V_BATCH_ID :=
+        SYSTEM$GET_TASK_GRAPH_CONFIG('batch_id')::VARCHAR;
+
+    CALL ECOMMERCE_ANALYTICS_DB.BRONZE.SP_BRONZE_INGESTION(
+        :V_BATCH_ID
+    );
+END;
 
 
 -- 2. Confirm that the task exists.
-SHOW TASKS LIKE 'TASK_BRONZE_INGESTION'
-    IN SCHEMA ECOMMERCE_ANALYTICS_DB.BRONZE;
+-- SHOW TASKS LIKE 'TASK_BRONZE_INGESTION'
+--     IN SCHEMA ECOMMERCE_ANALYTICS_DB.BRONZE;
 
 
 -- 3. Inspect the task definition and properties.
-DESCRIBE TASK ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION;
+-- DESCRIBE TASK ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION;
 
 
 -- ============================================================
@@ -45,8 +60,10 @@ DESCRIBE TASK ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION;
 --
 -- Uncomment and run this statement only when ready:
 --
-EXECUTE TASK ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION
-    AWAIT;
+-- EXECUTE TASK
+--     ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION
+-- USING CONFIG = $${"batch_id":"BATCH_001"}$$
+-- AWAIT;
 
 
 -- ============================================================
@@ -77,13 +94,88 @@ EXECUTE TASK ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION
 --
 -- ALTER TASK ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION SUSPEND;
 --
-ALTER TASK ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION
-    MODIFY AS
-    CALL ECOMMERCE_ANALYTICS_DB.BRONZE.SP_BRONZE_INGESTION('BATCH_002');
---
-EXECUTE TASK ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION AWAIT;
+-- ALTER TASK ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION
+--     MODIFY AS
+--     CALL ECOMMERCE_ANALYTICS_DB.BRONZE.SP_BRONZE_INGESTION('BATCH_002');
+-- --
+-- EXECUTE TASK ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION AWAIT;
 --
 -- No RESUME is needed for these one-time manual executions.
 -- If a recurring schedule is added in the future, configure
 -- SCHEDULE and then ALTER TASK ... RESUME.
 -- ============================================================
+
+--creat the dbt object
+CREATE OR REPLACE DBT PROJECT
+    ECOMMERCE_ANALYTICS_DB.DBT_DEV.ECOMMERCE_ANALYTICS_DBT
+FROM
+    'snow://workspace/USER$.PUBLIC."E-commerce-Analytics"/versions/live/Ecommerce_analytics_dbt'
+DBT_VERSION = '2.0.0';
+
+--check if the object is created
+DESCRIBE DBT PROJECT
+    ECOMMERCE_ANALYTICS_DB.DBT_DEV.ECOMMERCE_ANALYTICS_DBT;
+
+--before creating the task make sure teh project is running
+EXECUTE DBT PROJECT
+    ECOMMERCE_ANALYTICS_DB.DBT_DEV.ECOMMERCE_ANALYTICS_DBT
+
+    ARGS = 'build --target dev'
+
+    ENV_VARS = (
+        'DBT_BATCH_ID' = 'BATCH_002'
+    );
+
+--createing the task to run the dbt project 
+CREATE OR REPLACE TASK
+    ECOMMERCE_ANALYTICS_DB.BRONZE.DBT_BUILD_TASK
+    WAREHOUSE = E_COMMERCE_ANALYTICS_WH
+    AFTER ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION
+AS
+EXECUTE DBT PROJECT
+    ECOMMERCE_ANALYTICS_DB.DBT_DEV.ECOMMERCE_ANALYTICS_DBT
+    ARGS = 'build --target dev'
+    ENV_VARS = (
+        'DBT_BATCH_ID' =
+        '{{ select SYSTEM$GET_TASK_GRAPH_CONFIG(\'batch_id\')::string }}'
+    );
+
+--check the taks
+SHOW TASKS 
+IN SCHEMA ECOMMERCE_ANALYTICS_DB.BRONZE;
+
+--Resume the child Task because when the job is running it resuems only the root TASK
+--and if the child task are suspended it will skip so we will resume the child task
+ALTER TASK
+    ECOMMERCE_ANALYTICS_DB.BRONZE.DBT_BUILD_TASK
+RESUME;
+
+--execute the task
+EXECUTE TASK
+    ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_BRONZE_INGESTION
+USING CONFIG = $${"batch_id":"BATCH_002"}$$
+AWAIT;
+
+
+--check the task executon status
+SELECT
+    NAME,
+    STATE,
+    SCHEDULED_TIME,
+    QUERY_START_TIME,
+    COMPLETED_TIME,
+    ERROR_CODE,
+    ERROR_MESSAGE,
+    QUERY_ID,
+    GRAPH_RUN_GROUP_ID,
+    ROOT_TASK_ID
+FROM TABLE(
+    ECOMMERCE_ANALYTICS_DB.INFORMATION_SCHEMA.TASK_HISTORY(
+        SCHEDULED_TIME_RANGE_START =>
+            DATEADD('HOUR', -2, CURRENT_TIMESTAMP()),
+        RESULT_LIMIT => 100
+    )
+)
+WHERE GRAPH_RUN_GROUP_ID =
+    '5aa151f8-d774-4e28-860f-bfe6d7bef4b1'
+ORDER BY SCHEDULED_TIME;
