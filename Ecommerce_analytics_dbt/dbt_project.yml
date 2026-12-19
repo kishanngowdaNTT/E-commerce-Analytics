@@ -1,24 +1,61 @@
-name: Ecommerce_analytics_dbt
 
-profile: Ecommerce_analytics_dbt
+name: 'Ecommerce_analytics_dbt'
+version: '1.0.0'
+config-version: 2
 
-seed-paths: ["seeds"]
+profile: 'Ecommerce_analytics_dbt'
+
+vars:
+  batch_id: "{{ env_var('DBT_BATCH_ID', 'Batch_01') }}"
+
 model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
 macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+
 clean-targets:
   - "target"
   - "dbt_packages"
 
-seeds:
-  # Builds seeds into '<your_schema_name>_raw'
-  Ecommerce_analytics_dbt:
-    +schema: raw
-
 models:
   Ecommerce_analytics_dbt:
-    +static_analysis: strict
-    # Materialize staging models as views, and marts as tables
+
+    # STAGING
+    # All staging models are views in DBT_DEV.
     staging:
+      +schema: DBT_DEV
       +materialized: view
-    marts:
+
+    # INTERMEDIATE
+    # All intermediate models are views in DBT_DEV.
+    intermediate:
+      +schema: DBT_DEV
+      +materialized: view
+
+    # SILVER
+    # All Silver models use incremental MERGE.
+    silver:
+      +schema: SILVER
+      +materialized: incremental
+      +incremental_strategy: merge
+
+    # GOLD
+    # All Gold models are rebuilt as tables.
+    gold:
+      +schema: GOLD
       +materialized: table
+
+# CUSTOMER SNAPSHOT
+snapshots:
+  Ecommerce_analytics_dbt:
+    customer:
+      +target_schema: DBT_SNAPSHOTS
+
+# SEEDS
+seeds:
+  Ecommerce_analytics_dbt:
+    +quote_columns: false

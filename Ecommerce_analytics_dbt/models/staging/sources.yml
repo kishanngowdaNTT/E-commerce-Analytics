@@ -1,0 +1,22 @@
+
+version: 2
+
+sources:
+  - name: bronze
+    database: ECOMMERCE_ANALYTICS_DB
+    schema: BRONZE
+
+    description: "Raw batch-ingested e-commerce source tables."
+
+    tables:
+      - name: raw_customers
+        description: "Raw customer records with batch and ingestion metadata."
+
+      - name: raw_products
+        description: "Raw product records with batch and ingestion metadata."
+
+      - name: raw_orders
+        description: "Raw order records with batch and ingestion metadata."
+
+      - name: raw_order_items
+        description: "Raw order item records with batch and ingestion metadata."
