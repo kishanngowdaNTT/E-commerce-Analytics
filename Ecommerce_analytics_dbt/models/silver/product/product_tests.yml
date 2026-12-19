@@ -1,0 +1,37 @@
+
+version: 2
+
+models:
+  - name: silver_products
+    description: "Data quality tests for accepted Silver product records."
+
+    columns:
+      - name: PRODUCT_ID
+        description: "Unique product business identifier."
+        data_tests:
+          - not_null
+          - unique
+
+      - name: PRODUCT_NAME
+        data_tests:
+          - not_null
+
+      - name: CATEGORY
+        data_tests:
+          - not_null
+
+      - name: COST_PRICE
+        data_tests:
+          - not_null
+
+      - name: SELLING_PRICE
+        data_tests:
+          - not_null
+
+      - name: LAUNCH_DATE
+        data_tests:
+          - not_null
+
+      - name: LAST_UPDATED_AT
+        data_tests:
+          - not_null

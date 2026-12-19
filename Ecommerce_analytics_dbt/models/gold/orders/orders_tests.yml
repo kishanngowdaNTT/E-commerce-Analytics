@@ -1,0 +1,45 @@
+
+version: 2
+
+models:
+  - name: fact_orders
+    description: "Data quality tests for the Gold order fact."
+
+    columns:
+      - name: ORDER_ID
+        data_tests:
+          - not_null
+          - unique
+
+      - name: CUSTOMER_ID
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: CUSTOMER_ID
+
+  - name: fact_order_items
+    description: "Data quality tests for the Gold order item fact."
+
+    columns:
+      - name: ORDER_ITEM_ID
+        data_tests:
+          - not_null
+          - unique
+
+      - name: ORDER_ID
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_orders')
+                field: ORDER_ID
+
+      - name: PRODUCT_ID
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: PRODUCT_ID

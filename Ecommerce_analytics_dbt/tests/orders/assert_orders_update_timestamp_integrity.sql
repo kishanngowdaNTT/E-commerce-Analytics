@@ -1,0 +1,7 @@
+
+SELECT
+    ORDER_ID,
+    ORDER_DATE,
+    ORDER_UPDATED_AT
+FROM {{ ref('silver_orders') }}
+WHERE ORDER_UPDATED_AT < ORDER_DATE

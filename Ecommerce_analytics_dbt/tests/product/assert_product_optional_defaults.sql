@@ -1,0 +1,12 @@
+
+SELECT
+    PRODUCT_ID,
+    BRAND,
+    SUB_CATEGORY,
+    WARRANTY_MONTHS
+FROM {{ ref('silver_products') }}
+WHERE
+       BRAND IS NULL
+    OR TRIM(BRAND) = ''
+    OR SUB_CATEGORY IS NULL
+    OR TRIM(SUB_CATEGORY) = ''

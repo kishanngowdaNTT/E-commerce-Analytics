@@ -1,0 +1,105 @@
+
+version: 2
+
+models:
+  - name: silver_orders
+    description: "Data quality tests for accepted Silver orders."
+
+    columns:
+      - name: ORDER_ID
+        data_tests:
+          - not_null
+          - unique
+
+      - name: CUSTOMER_ID
+        data_tests:
+          - not_null
+
+      - name: ORDER_DATE
+        data_tests:
+          - not_null
+
+      - name: ORDER_STATUS
+        data_tests:
+          - not_null
+
+      - name: PAYMENT_STATUS
+        data_tests:
+          - not_null
+
+      - name: PAYMENT_METHOD
+        data_tests:
+          - not_null
+
+      - name: SHIPPING_CITY
+        data_tests:
+          - not_null
+
+      - name: SHIPPING_STATE
+        data_tests:
+          - not_null
+
+      - name: SHIPPING_POSTAL_CODE
+        data_tests:
+          - not_null
+
+      - name: SHIPPING_FEE
+        data_tests:
+          - not_null
+
+      - name: DISCOUNT_AMOUNT
+        data_tests:
+          - not_null
+
+      - name: ORDER_CHANNEL
+        data_tests:
+          - not_null
+
+      - name: TAX_AMOUNT
+        data_tests:
+          - not_null
+
+      - name: TOTAL_ORDER_AMOUNT
+        data_tests:
+          - not_null
+
+      - name: CURRENCY_CODE
+        data_tests:
+          - not_null
+
+      - name: ORDER_UPDATED_AT
+        data_tests:
+          - not_null
+
+  - name: silver_order_items
+    description: "Data quality tests for accepted Silver order items."
+
+    columns:
+      - name: ORDER_ITEM_ID
+        data_tests:
+          - not_null
+          - unique
+
+      - name: ORDER_ID
+        data_tests:
+          - not_null
+
+      - name: PRODUCT_ID
+        data_tests:
+          - not_null
+
+      - name: QUANTITY
+        data_tests:
+          - not_null
+
+      - name: UNIT_PRICE
+        data_tests:
+          - not_null
+
+      - name: ITEM_DISCOUNT
+        data_tests:
+          - not_null
+
+      - name: ITEM_TAX
+        data_tests:
+          - not_null

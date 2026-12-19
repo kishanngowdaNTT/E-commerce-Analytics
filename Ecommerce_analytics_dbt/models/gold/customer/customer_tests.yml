@@ -1,0 +1,13 @@
+
+version: 2
+
+models:
+  - name: dim_customer
+    description: "Data quality tests for the Gold customer dimension."
+
+    columns:
+      - name: CUSTOMER_ID
+        description: "Customer business key."
+        data_tests:
+          - not_null
+          - unique

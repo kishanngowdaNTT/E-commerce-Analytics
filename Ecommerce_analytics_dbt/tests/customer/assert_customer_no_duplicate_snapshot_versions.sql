@@ -1,0 +1,7 @@
+
+SELECT
+    DBT_SCD_ID,
+    COUNT(*) AS DUPLICATE_COUNT
+FROM {{ ref('snap_customers') }}
+GROUP BY DBT_SCD_ID
+HAVING COUNT(*) > 1

@@ -1,0 +1,8 @@
+
+SELECT
+    PRODUCT_ID,
+    LAUNCH_DATE,
+    LAST_UPDATED_AT
+FROM {{ ref('silver_products') }}
+WHERE
+    TO_DATE(LAST_UPDATED_AT) < LAUNCH_DATE

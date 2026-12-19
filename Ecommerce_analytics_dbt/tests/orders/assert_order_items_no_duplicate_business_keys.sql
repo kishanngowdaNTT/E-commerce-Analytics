@@ -1,0 +1,7 @@
+
+SELECT
+    ORDER_ITEM_ID,
+    COUNT(*) AS RECORD_COUNT
+FROM {{ ref('silver_order_items') }}
+GROUP BY ORDER_ITEM_ID
+HAVING COUNT(*) > 1

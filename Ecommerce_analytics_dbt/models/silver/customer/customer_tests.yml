@@ -1,0 +1,25 @@
+
+version: 2
+
+models:
+  - name: silver_customers
+    description: "Data quality tests for accepted Silver customer records."
+
+    columns:
+      - name: CUSTOMER_ID
+        description: "Unique business identifier for each customer."
+        data_tests:
+          - not_null
+          - unique
+
+      - name: CUSTOMER_NAME
+        data_tests:
+          - not_null
+
+      - name: REGISTRATION_DATE
+        data_tests:
+          - not_null
+
+      - name: LAST_UPDATED_AT
+        data_tests:
+          - not_null
