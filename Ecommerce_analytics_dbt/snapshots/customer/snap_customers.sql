@@ -5,8 +5,8 @@
     config(
         target_schema='DBT_SNAPSHOTS',
         unique_key='CUSTOMER_ID',
-        strategy='timestamp',
-        updated_at='LAST_UPDATED_AT'
+        strategy='check',
+        check_cols=['CITY', 'STATE']
     )
 }}
 
