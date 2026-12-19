@@ -2,7 +2,7 @@ USE DATABASE ECOMMERCE_ANALYTICS_DB;
 USE SCHEMA BRONZE;
 
 -- Step 1: Suspend the task to prevent accidental execution.
-ALTER TASK TASK_BRONZE_INGESTION SUSPEND;
+-- ALTER TASK TASK_BRONZE_INGESTION SUSPEND;
 
 -- Step 2: Clear the four Bronze raw tables.
 TRUNCATE TABLE RAW_ORDER_ITEMS;

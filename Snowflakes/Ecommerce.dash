@@ -1,0 +1,438 @@
+{
+  "spec_version": 2,
+  "spec_revision": 24,
+  "package_version": "2.24.2",
+  "version": 2,
+  "title": "E-commerce Sales Dashboard",
+  "tabs": [
+    {
+      "tab_id": "tab-0",
+      "title": "Overview",
+      "tiles": [
+        {
+          "tile_id": "total-customers",
+          "type": "chart",
+          "title": "Total Customers",
+          "datasources": [
+            "ds-total-customers"
+          ],
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard",
+                "scorecardConfig": {
+                  "currentColumn": "CURRENT_VALUE",
+                  "labelField": "",
+                  "format": "decimal",
+                  "decimals": 0,
+                  "abbreviate": false,
+                  "deltaColorMode": "increasesBetter",
+                  "comparisonMode": "manual",
+                  "comparisonEnabled": false,
+                  "sparklineEnabled": false,
+                  "labelEnabled": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "total-products",
+          "type": "chart",
+          "title": "Total Products",
+          "datasources": [
+            "ds-total-products"
+          ],
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard",
+                "scorecardConfig": {
+                  "currentColumn": "CURRENT_VALUE",
+                  "labelField": "",
+                  "format": "decimal",
+                  "decimals": 0,
+                  "abbreviate": false,
+                  "deltaColorMode": "increasesBetter",
+                  "comparisonMode": "manual",
+                  "comparisonEnabled": false,
+                  "sparklineEnabled": false,
+                  "labelEnabled": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "total-orders",
+          "type": "chart",
+          "title": "Total Orders",
+          "datasources": [
+            "ds-total-orders"
+          ],
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard",
+                "scorecardConfig": {
+                  "currentColumn": "CURRENT_VALUE",
+                  "labelField": "",
+                  "format": "decimal",
+                  "decimals": 0,
+                  "abbreviate": false,
+                  "deltaColorMode": "increasesBetter",
+                  "comparisonMode": "manual",
+                  "comparisonEnabled": false,
+                  "sparklineEnabled": false,
+                  "labelEnabled": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "total-amount",
+          "type": "chart",
+          "title": "Total Amount",
+          "datasources": [
+            "ds-total-amount"
+          ],
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard",
+                "scorecardConfig": {
+                  "currentColumn": "CURRENT_VALUE",
+                  "labelField": "",
+                  "format": "currency",
+                  "decimals": 0,
+                  "abbreviate": true,
+                  "deltaColorMode": "increasesBetter",
+                  "comparisonMode": "manual",
+                  "comparisonEnabled": false,
+                  "sparklineEnabled": false,
+                  "labelEnabled": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "sales-by-city",
+          "type": "chart",
+          "title": "Sales by City",
+          "datasources": [
+            "ds-sales-by-city"
+          ],
+          "spec": {
+            "mark": "bar",
+            "encoding": {
+              "x": {
+                "field": "CITY",
+                "type": "nominal",
+                "sort": "-y",
+                "title": "City"
+              },
+              "y": {
+                "field": "SALES",
+                "type": "quantitative",
+                "title": "Sales"
+              },
+              "tooltip": [
+                {
+                  "field": "CITY",
+                  "type": "nominal"
+                },
+                {
+                  "field": "SALES",
+                  "type": "quantitative",
+                  "format": ",.2f"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "tile_id": "sales-by-category",
+          "type": "chart",
+          "title": "Sales by Category",
+          "datasources": [
+            "ds-sales-by-category"
+          ],
+          "spec": {
+            "mark": "bar",
+            "encoding": {
+              "x": {
+                "field": "CATEGORY",
+                "type": "nominal",
+                "sort": "-y",
+                "title": "Category"
+              },
+              "y": {
+                "field": "SALES",
+                "type": "quantitative",
+                "title": "Sales"
+              },
+              "tooltip": [
+                {
+                  "field": "CATEGORY",
+                  "type": "nominal"
+                },
+                {
+                  "field": "SALES",
+                  "type": "quantitative",
+                  "format": ",.2f"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "tile_id": "sales-by-year",
+          "type": "chart",
+          "title": "Sales over Year",
+          "datasources": [
+            "ds-sales-by-year"
+          ],
+          "spec": {
+            "mark": "line",
+            "encoding": {
+              "x": {
+                "field": "YEAR",
+                "type": "ordinal",
+                "title": "Year"
+              },
+              "y": {
+                "field": "SALES",
+                "type": "quantitative",
+                "title": "Sales"
+              },
+              "tooltip": [
+                {
+                  "field": "YEAR",
+                  "type": "ordinal"
+                },
+                {
+                  "field": "SALES",
+                  "type": "quantitative",
+                  "format": ",.2f"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "tile_id": "sales-by-payment",
+          "type": "chart",
+          "title": "Sales by Payment Method",
+          "datasources": [
+            "ds-sales-by-payment"
+          ],
+          "spec": {
+            "mark": "arc",
+            "encoding": {
+              "theta": {
+                "field": "SALES",
+                "type": "quantitative"
+              },
+              "color": {
+                "field": "PAYMENT_METHOD",
+                "type": "nominal",
+                "title": "Payment Method"
+              },
+              "tooltip": [
+                {
+                  "field": "PAYMENT_METHOD",
+                  "type": "nominal"
+                },
+                {
+                  "field": "SALES",
+                  "type": "quantitative",
+                  "format": ",.2f"
+                }
+              ]
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartConfig": {
+                  "innerRadius": 50
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "layout": {
+    "tab-0": {
+      "meta": {
+        "default": true
+      },
+      "positions": {
+        "total-customers": {
+          "x": 0,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "total-products": {
+          "x": 3,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "total-orders": {
+          "x": 6,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "total-amount": {
+          "x": 9,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "sales-by-city": {
+          "x": 0,
+          "y": 2,
+          "w": 6,
+          "h": 5
+        },
+        "sales-by-category": {
+          "x": 6,
+          "y": 2,
+          "w": 6,
+          "h": 5
+        },
+        "sales-by-year": {
+          "x": 0,
+          "y": 7,
+          "w": 6,
+          "h": 5
+        },
+        "sales-by-payment": {
+          "x": 6,
+          "y": 7,
+          "w": 6,
+          "h": 5
+        }
+      }
+    }
+  },
+  "datasources": {
+    "ds-total-customers": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "CURRENT_VALUE",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT\n    COUNT(DISTINCT CUSTOMER_ID) AS CURRENT_VALUE\nFROM ECOMMERCE_ANALYTICS_DB.GOLD.DIM_CUSTOMER\nWHERE\n    IS_CURRENT"
+    },
+    "ds-total-products": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "CURRENT_VALUE",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT COUNT(DISTINCT PRODUCT_ID) AS CURRENT_VALUE FROM ECOMMERCE_ANALYTICS_DB.GOLD.DIM_PRODUCT"
+    },
+    "ds-total-orders": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "CURRENT_VALUE",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT COUNT(DISTINCT ORDER_ID) AS CURRENT_VALUE FROM ECOMMERCE_ANALYTICS_DB.GOLD.FACT_ORDERS"
+    },
+    "ds-total-amount": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "CURRENT_VALUE",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT SUM(TOTAL_ORDER_AMOUNT) AS CURRENT_VALUE FROM ECOMMERCE_ANALYTICS_DB.GOLD.FACT_ORDERS"
+    },
+    "ds-sales-by-city": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "CITY",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "SALES",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT\n    SHIPPING_CITY AS CITY,\n    SUM(TOTAL_ORDER_AMOUNT) AS SALES\nFROM ECOMMERCE_ANALYTICS_DB.GOLD.FACT_ORDERS\nGROUP BY\n    SHIPPING_CITY\nORDER BY\n    SALES DESC"
+    },
+    "ds-sales-by-category": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "CATEGORY",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "SALES",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT\n    p.CATEGORY,\n    SUM(i.NET_ITEM_AMOUNT) AS SALES\nFROM ECOMMERCE_ANALYTICS_DB.GOLD.FACT_ORDER_ITEMS i\nJOIN ECOMMERCE_ANALYTICS_DB.GOLD.DIM_PRODUCT p\n    ON i.PRODUCT_ID = p.PRODUCT_ID\nGROUP BY\n    p.CATEGORY\nORDER BY\n    SALES DESC"
+    },
+    "ds-sales-by-year": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "YEAR",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "SALES",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT\n    TO_VARCHAR(YEAR(ORDER_DATE)) AS YEAR,\n    SUM(TOTAL_ORDER_AMOUNT) AS SALES\nFROM ECOMMERCE_ANALYTICS_DB.GOLD.FACT_ORDERS\nGROUP BY\n    YEAR(ORDER_DATE)\nORDER BY\n    YEAR"
+    },
+    "ds-sales-by-payment": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "PAYMENT_METHOD",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "SALES",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT\n    PAYMENT_METHOD,\n    SUM(TOTAL_ORDER_AMOUNT) AS SALES\nFROM ECOMMERCE_ANALYTICS_DB.GOLD.FACT_ORDERS\nGROUP BY\n    PAYMENT_METHOD"
+    }
+  }
+}
