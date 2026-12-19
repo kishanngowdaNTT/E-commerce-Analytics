@@ -54,8 +54,3 @@ snapshots:
   Ecommerce_analytics_dbt:
     customer:
       +target_schema: DBT_SNAPSHOTS
-
-# SEEDS
-seeds:
-  Ecommerce_analytics_dbt:
-    +quote_columns: false
