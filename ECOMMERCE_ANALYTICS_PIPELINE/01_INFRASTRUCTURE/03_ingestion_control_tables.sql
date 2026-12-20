@@ -43,6 +43,10 @@ CREATE TABLE IF NOT EXISTS ECOMMERCE_ANALYTICS_DB.BRONZE.FILE_LOAD_LOG (
     CREATED_AT            TIMESTAMP_NTZ NOT NULL DEFAULT CURRENT_TIMESTAMP()
 );
 
+-- Add explicit run lineage for exact task-graph-to-file-attempt correlation.
+ALTER TABLE ECOMMERCE_ANALYTICS_DB.BRONZE.FILE_LOAD_LOG
+    ADD COLUMN IF NOT EXISTS PIPELINE_RUN_ID VARCHAR(100);
+
 -- ---------------------------------------------------------------------------
 -- 2. Batch-level orchestration state.
 --    One logical row per BATCH_ID. The controller will MERGE/update this row.
