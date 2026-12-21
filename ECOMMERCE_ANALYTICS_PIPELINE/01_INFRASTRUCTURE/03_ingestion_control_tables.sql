@@ -1,19 +1,3 @@
-/*=============================================================================
-  E-COMMERCE ANALYTICS
-  SCRIPT 02: CREATE BRONZE INGESTION CONTROL TABLES
-
-  Uses the infrastructure created by E_setup.ipynb:
-    Database : ECOMMERCE_ANALYTICS_DB
-    Warehouse: E_COMMERCE_ANALYTICS_WH
-    Schema   : BRONZE
-
-  Control design:
-    - FILE_LOAD_LOG stores one row per file-load attempt (history is retained).
-    - BATCH_CONTROL stores the current orchestration state for one batch.
-    - Logical keys are documented; Snowflake standard-table PK/UK constraints
-      are informational and are not relied on for enforcement.
-=============================================================================*/
-
 USE WAREHOUSE E_COMMERCE_ANALYTICS_WH;
 USE DATABASE ECOMMERCE_ANALYTICS_DB;
 USE SCHEMA BRONZE;

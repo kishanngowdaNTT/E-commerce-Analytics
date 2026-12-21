@@ -1,2099 +1,923 @@
-# ONLINE SHOPPING ANALYTICS
-## End-to-End Data Engineering Project — Technical Architecture & Implementation Design
+# E-commerce Analytics Platform
 
-**Technology Stack:** Snowflake · dbt · Power BI · GitHub  
-**Architecture:** Batch-oriented, domain-based data warehouse  
-**Business Domains:** Customer Management · Product Management · Order Management  
-**Processing Pattern:** Bronze → Staging → Intermediate → Silver → Gold → Power BI
+An end-to-end, batch-driven e-commerce analytics platform built with **Snowflake, dbt and SQL**, with curated analytical data prepared for business intelligence and dashboarding.
+
+The project models three core business domains—**Customer Management, Product Management and Order Management**—and turns independently delivered customer, product, order and order-item files into governed analytical datasets. It includes automated ingestion orchestration, incremental transformations, data-quality handling, pending-reference recovery, historical customer tracking, batch-level validation and a dashboard definition.
 
 ---
 
-# 1. Project Overview
+## Table of contents
 
-## 1.1 What is Online Shopping Analytics?
-
-Online Shopping Analytics is a data engineering and business intelligence project designed to help an e-commerce company understand its customers, products, orders, and overall sales performance.
-
-An e-commerce business generates data from different business activities:
-
-- Customer registration and profile updates.
-- Product creation and catalogue updates.
-- Customer orders and payment activities.
-- Individual products purchased within each order.
-- Shipping, discounts, taxes, and sales transactions.
-
-This information is required by management to answer business questions such as:
-
-- Who are our most valuable customers?
-- Which customers make repeat purchases?
-- Which products generate the highest revenue?
-- Which product categories perform best?
-- How much revenue does the business generate every month?
-- Which cities and states contribute the most sales?
-- What percentage of orders are delivered, pending, or cancelled?
-- Which customer segments purchase the most?
-- How are sales and customer purchasing patterns changing over time?
-
-Our objective is to build a centralized analytical platform in Snowflake that collects data from different business sources, cleans and integrates it, creates business-oriented analytical models, and exposes the final data to Power BI.
-
-## 1.2 Business Domains
-
-We divide the project into three independent business domains.
-
-### Domain 1: Customer Management
-
-Responsible for maintaining customer information.
-
-Examples:
-- Customer registration.
-- Customer profile updates.
-- Customer membership.
-- Customer segmentation.
-- Loyalty information.
-- Customer location.
-
-### Domain 2: Product Management
-
-Responsible for maintaining the product catalogue.
-
-Examples:
-- Product details.
-- Brand and category information.
-- Product pricing.
-- Product launch information.
-- Product status.
-- Product catalogue updates.
-
-### Domain 3: Order Management
-
-Responsible for customer transactions.
-
-Examples:
-- Order creation.
-- Order status.
-- Payment information.
-- Shipping information.
-- Products purchased.
-- Quantity and purchase price.
-- Discounts and taxes.
-
-**Important business relationship:**
-
-Customer and Product domains can operate independently of Orders.
-
-A customer can register without purchasing anything. A product can be added to the catalogue without being sold.
-
-However, an order must reference a valid customer, and each order item must reference a valid order and product.
-
-This dependency will be handled during Silver-layer validation.
+- [Project overview](#project-overview)
+- [Business domains](#business-domains)
+- [Technology stack](#technology-stack)
+- [Architecture](#architecture)
+- [Repository structure](#repository-structure)
+- [Source data and batch design](#source-data-and-batch-design)
+- [Snowflake ingestion and orchestration](#snowflake-ingestion-and-orchestration)
+- [dbt transformation architecture](#dbt-transformation-architecture)
+- [Data quality and quarantine](#data-quality-and-quarantine)
+- [Pending-reference reprocessing](#pending-reference-reprocessing)
+- [Customer history with dbt snapshots](#customer-history-with-dbt-snapshots)
+- [Gold analytical model](#gold-analytical-model)
+- [Batch validation](#batch-validation)
+- [Monitoring](#monitoring)
+- [Dashboard and BI consumption](#dashboard-and-bi-consumption)
+- [Running a batch](#running-a-batch)
+- [Dataset summary](#dataset-summary)
+- [Configuration and security](#configuration-and-security)
+- [Important implementation notes](#important-implementation-notes)
 
 ---
 
-# 2. Source Data Architecture
+## Project overview
 
-## 2.1 Source System Design
+E-commerce businesses generate data across customer registration, product catalogue management and customer transactions. These data areas are related, but they do not necessarily arrive together or at the same time. The platform in this repository provides a repeatable way to ingest those source feeds, process new and changed records, handle data-quality issues and publish business-oriented analytical models.
 
-We are following a domain-based source design.
+The implemented pipeline follows this high-level flow:
 
-The company is assumed to receive data from independently managed business-domain feeds.
+1. Source CSV files are placed in dedicated Snowflake stages.
+2. A Snowflake task graph starts a batch and invokes four source loaders in parallel.
+3. The loaders copy the source records into Bronze raw tables and record file-level execution details.
+4. A master-control step checks the four loader outcomes. The dbt build is allowed to proceed only when each source is either `SUCCESS` or `SKIPPED`.
+5. dbt builds staging and intermediate models, applies validation and deduplication, updates Silver models, handles eligible pending-reference records and builds Gold models.
+6. A final validation task checks whether the source rows are accounted for from Source to Bronze and from Bronze to Silver or quarantine.
+7. The Gold layer is available for reporting and dashboard consumption.
 
-The sources are:
+The design is batch-aware and incremental. Source lineage is retained so records can be traced back to their batch, file, source row and ingestion run.
 
-1. Customer source.
-2. Product source.
-3. Order source.
-4. Order Item source.
+### What the platform is designed to answer
 
-These are represented as four separate CSV datasets.
+The curated data can support questions such as:
 
-In a real organization, these feeds could originate from different applications, databases, APIs, or operational platforms. For this project, we simulate those independently managed sources using CSV files.
-
-We are not assuming that all four feeds come from one denormalized CSV.
-
-## 2.2 Why Four Source Files?
-
-We separate the Order and Order Item datasets because they represent different business grains.
-
-One order can contain multiple products.
-
-For example, a customer places an order containing:
-- One laptop.
-- Two computer mice.
-- One keyboard.
-
-The order header represents the complete transaction, while the order items represent the individual purchased products.
-
-### Customer source
-
-One row represents one customer record.
-
-### Product source
-
-One row represents one product record.
-
-### Orders source
-
-One row represents one order header.
-
-### Order Items source
-
-One row represents one product line within an order.
-
-## 2.3 Final Source Dataset Design
-
-### A. CUSTOMERS.CSV
-
-**Grain:** One record per customer per source version/update.
-
-| Column | Description | Requirement |
-|---|---|---|
-| customer_id | Unique customer identifier | Required |
-| first_name | Customer first name | Required |
-| last_name | Customer last name | Required |
-| gender | Customer gender, if legitimately collected | Optional |
-| date_of_birth | Customer date of birth, if required | Optional |
-| email | Customer email address | Required if part of the business process |
-| phone_number | Customer contact number | Optional/required by business rules |
-| city | Customer city | Recommended |
-| state | Customer state | Recommended |
-| country | Customer country | Recommended |
-| postal_code | Customer postal code | Recommended |
-| registration_date | Date the customer registered | Required |
-| customer_type | Regular, Premium, etc. | Recommended |
-| membership_status | Active, Inactive, etc. | Recommended |
-| loyalty_points | Available loyalty points | Optional |
-| preferred_payment_method | Customer's preferred payment method | Optional |
-| last_updated_at | Timestamp of last profile update | Required for incremental processing |
-
-**Additional recommendations:**
-
-- `customer_id` must remain stable across deliveries.
-- Email should be normalized, for example by trimming spaces and standardizing case.
-- Email should not automatically be treated as a unique identifier because shared addresses and changed email addresses are possible.
-- Gender and date of birth should only be collected if there is a legitimate business requirement.
-- Customer PII must be protected with suitable access controls and should not be unnecessarily exposed in Power BI.
-
-### B. PRODUCTS.CSV
-
-**Grain:** One record per product per source version/update.
-
-| Column | Description | Requirement |
-|---|---|---|
-| product_id | Unique product identifier | Required |
-| product_name | Product name | Required |
-| brand | Product brand | Recommended |
-| category | Product category | Required |
-| sub_category | Product subcategory | Optional |
-| cost_price | Company's product cost | Recommended |
-| selling_price | Current catalogue selling price | Required |
-| launch_date | Product launch date | Recommended |
-| warranty_months | Product warranty duration in months | Optional |
-| product_status | Active, Discontinued, etc. | Required |
-| last_updated_at | Last product update timestamp | Required for incremental processing |
-
-**Additional recommendation:**
-
-Add `product_sku` if the business uses a separate stock-keeping identifier.
-
-Product ID and SKU can serve different purposes. Product ID is the warehouse integration key, while SKU is often used for inventory and commercial identification.
-
-**Important pricing rule:**
-
-`selling_price` represents the current catalogue price.
-
-It must not overwrite the historical price at which a customer purchased the product.
-
-The actual purchase-time price is stored in ORDER_ITEMS.
-
-### C. ORDERS.CSV
-
-**Grain:** One record per order.
-
-| Column | Description | Requirement |
-|---|---|---|
-| order_id | Unique order identifier | Required |
-| customer_id | Customer who placed the order | Required |
-| order_date | Date and time the order was placed | Required |
-| order_status | Pending, Confirmed, Shipped, Delivered, Cancelled, etc. | Required |
-| payment_status | Pending, Paid, Failed, Refunded, etc. | Required |
-| payment_method | Payment method used for this order | Recommended |
-| shipping_city | Shipping destination city | Recommended |
-| shipping_state | Shipping destination state | Recommended |
-| shipping_fee | Shipping charge | Required for financial reconciliation |
-| discount_amount | Order-level discount | Required; zero if none |
-| tax_amount | Order-level tax, if applicable | Required; zero if none |
-| total_order_amount | Final order amount according to the agreed financial definition | Required |
-| order_updated_at | Last update timestamp for the order | Required for incremental processing |
-
-**Additional recommended fields:**
-
-| Column | Why it is useful |
-|---|---|
-| currency_code | Identifies transaction currency, such as INR |
-| shipping_country | Supports international and geographic analysis |
-| shipping_postal_code | Supports more detailed delivery-region analysis |
-| order_channel | Identifies Website, Mobile App, Marketplace, etc. |
-| created_at | Helps distinguish order creation from later updates |
-
-### D. ORDER_ITEMS.CSV
-
-**Grain:** One record per individual product line in an order.
-
-| Column | Description | Requirement |
-|---|---|---|
-| order_item_id | Unique order-line identifier | Required |
-| order_id | Parent order identifier | Required |
-| product_id | Product purchased | Required |
-| quantity | Number of units purchased | Required |
-| unit_price | Product price at purchase time | Required |
-| item_discount | Discount applied to the line | Required; zero if none |
-| item_tax | Tax applied to the line | Required; zero if none |
-| line_total | Final line amount according to the agreed calculation | Required |
-
-**Important recommendations:**
-
-- Use `quantity`, not `quantaty`.
-- Use a unique `order_item_id`.
-- Preserve `unit_price` as the transaction price.
-- Do not calculate historical revenue using the latest product catalogue price.
-
-## 2.4 Important Financial Calculation Rules
-
-We must establish financial definitions before implementing analytics.
-
-For example:
-
-**Gross line amount**
-
-`quantity × unit_price`
-
-**Net line amount**
-
-`gross line amount - item_discount + item_tax`
-
-**Order total**
-
-The order total should reconcile with the sum of applicable line amounts plus shipping and any order-level adjustments.
-
-For example:
-
-`Order Total = Sum of Net Line Amounts + Shipping Fee + Order-Level Tax - Order-Level Discount`
-
-This is an illustrative convention. The source system's actual definition must be confirmed before implementation so that tax and discounts are not counted twice.
-
-If order-level discounts are allocated to individual lines, we must document the allocation rule.
-
-If shipping and order-level tax are stored only at order level, they must not be repeated and summed across every order item.
-
-## 2.5 Source Relationships
-
-The four sources have the following relationships:
-
-| Parent | Child | Relationship |
-|---|---|---|
-| Customer | Orders | One-to-many |
-| Orders | Order Items | One-to-many |
-| Products | Order Items | One-to-many |
-
-Example:
-
-CUSTOMERS:
-
-| customer_id | first_name |
-|---|---|
-| C001 | Rahul |
-| C002 | Priya |
-
-PRODUCTS:
-
-| product_id | product_name |
-|---|---|
-| P001 | Laptop |
-| P002 | Mouse |
-
-ORDERS:
-
-| order_id | customer_id |
-|---|---|
-| O001 | C001 |
-| O002 | C002 |
-
-ORDER_ITEMS:
-
-| order_item_id | order_id | product_id | quantity |
-|---|---|---|---:|
-| I001 | O001 | P001 | 1 |
-| I002 | O001 | P002 | 2 |
-| I003 | O002 | P001 | 1 |
-
-Here:
-- Rahul placed O001.
-- O001 contains two different products.
-- P001 is sold in both O001 and O002.
+- How many customers and products are in the catalogue?
+- How are orders and sales changing over time?
+- Which products and categories generate the most sales?
+- Which cities and states contribute the most order value?
+- Which payment methods and sales channels are used?
+- What are customers' order counts and average order values?
+- How many units have been sold for each product?
+- Which records were rejected, why were they rejected, and were pending references later recovered?
 
 ---
 
-# 3. Batch Delivery Strategy
+## Business domains
 
-Our project follows batch-based ingestion.
+The platform is organized around three business domains. The physical source data is delivered through four files because order headers and order lines have different grains.
 
-The source files arrive periodically, and each delivery is treated as one logical batch.
+### 1. Customer Management
 
-## 3.1 What Is a Batch ID?
+Owns customer profile information, including:
 
-A Batch ID uniquely identifies one complete delivery cycle.
+- Customer identifier and name
+- Gender and date of birth fields present in the source
+- Email
+- City, state and postal code
+- Registration date
+- Preferred payment method
+- Last-updated timestamp
+
+Customer records can be created or updated independently of an order. Customer updates are processed incrementally, and selected changes to `CITY` and `STATE` are tracked through a dbt snapshot.
+
+### 2. Product Management
+
+Owns product catalogue information, including:
+
+- Product identifier and name
+- Brand, category and subcategory
+- Cost price and selling price
+- Launch date
+- Warranty duration
+- Last-updated timestamp
+
+Product records can be added or updated independently of sales transactions. Product validation includes business-rule checks such as price and warranty integrity.
+
+### 3. Order Management
+
+Represents customer transactions and contains two related datasets:
+
+- **Orders:** one row per order header, with customer reference, order date, order/payment status, payment method, shipping details, discounts, taxes, currency and total order amount.
+- **Order Items:** one row per product line within an order, with order and product references, quantity, purchase-time unit price, item discount and item tax.
+
+An order must reference a valid customer. An order item must reference a valid order and product. Missing references are handled separately from records whose own business data is invalid.
+
+### Source relationships
+
+```mermaid
+erDiagram
+    CUSTOMERS ||--o{ ORDERS : places
+    ORDERS ||--o{ ORDER_ITEMS : contains
+    PRODUCTS ||--o{ ORDER_ITEMS : appears_in
+```
+
+The source grains are:
+
+| Source | Grain |
+|---|---|
+| Customers | One customer record per source version/update |
+| Products | One product record per source version/update |
+| Orders | One order header per record |
+| Order Items | One product line within an order |
+
+---
+
+## Technology stack
+
+| Technology | Responsibility |
+|---|---|
+| Snowflake | Cloud data warehouse, staged files, raw tables, control tables, stored procedures, tasks and analytical schemas |
+| Snowflake SQL | File ingestion, orchestration logic, monitoring queries and batch validation |
+| dbt | SQL-based transformation, model dependencies, incremental processing, tests and snapshots |
+| CSV | Source batch delivery format used by the project datasets |
+| Snowflake Dashboard | Dashboard definition stored in the repository as `ECOMMERCE_ANALYTICS_PIPELINE/Ecommerce.dash` |
+| Power BI / BI tools | Intended consumers of the curated Gold analytical layer; a Power BI `.pbix` report is not included in this repository snapshot |
+
+### Snowflake environment
+
+The SQL in the repository uses these Snowflake objects:
+
+| Object | Name |
+|---|---|
+| Database | `ECOMMERCE_ANALYTICS_DB` |
+| Warehouse | `E_COMMERCE_ANALYTICS_WH` |
+| Raw and orchestration schema | `BRONZE` |
+| dbt staging/intermediate schema | `DBT_DEV` |
+| Curated transformation schema | `SILVER` |
+| Reporting schema | `GOLD` |
+| Snapshot schema | `DBT_SNAPSHOTS` |
+
+The dbt project is deployed as:
+
+`ECOMMERCE_ANALYTICS_DB.DBT_DEV.ECOMMERCE_ANALYTICS_DBT`
+
+The dbt project configuration uses the `dev` target and passes the active batch through the `DBT_BATCH_ID` environment variable.
+
+---
+
+## Architecture
+
+### End-to-end architecture
+
+```mermaid
+flowchart TB
+    subgraph SRC["Source delivery"]
+        C["Customers CSV"]
+        P["Products CSV"]
+        O["Orders CSV"]
+        I["Order Items CSV"]
+    end
+
+    subgraph ING["Snowflake ingestion and control"]
+        ST["Four dedicated stages"]
+        ROOT["TASK_PIPELINE_ROOT"]
+        LOAD["Four parallel source loader tasks"]
+        RAW["BRONZE raw tables"]
+        LOG["FILE_LOAD_LOG"]
+        BC["BATCH_CONTROL"]
+        MASTER["TASK_MASTER_CONTROL / SP_MASTER_CONTROL"]
+    end
+
+    subgraph DBT["dbt transformation"]
+        STG["Staging models"]
+        INT["Intermediate models: ranking, deduplication, validation and rejection"]
+        Q["Silver quarantine models"]
+        REP["Pending-reference reprocessing models"]
+        SIL["Incremental Silver models"]
+        SNAP["Customer snapshot"]
+        GOLD["Gold dimensions, facts and aggregates"]
+    end
+
+    VAL["TASK_BATCH_VALIDATION"]
+    BI["BI / dashboard consumption"]
+
+    C --> ST
+    P --> ST
+    O --> ST
+    I --> ST
+    ST --> ROOT
+    ROOT --> LOAD
+    LOAD --> RAW
+    LOAD --> LOG
+    LOAD --> BC
+    RAW --> STG
+    BC --> MASTER
+    MASTER --> STG
+    STG --> INT
+    INT --> Q
+    INT --> REP
+    REP --> SIL
+    INT --> SIL
+    SIL --> SNAP
+    SIL --> GOLD
+    GOLD --> BI
+    GOLD --> VAL
+    Q --> VAL
+    RAW --> VAL
+    LOG --> VAL
+```
+
+The diagram is a conceptual view of the implemented dependencies. The actual Snowflake task graph controls ingestion and dbt execution; dbt controls model dependencies within the transformation project.
+
+### Data layers
+
+| Layer | Schema | Purpose |
+|---|---|---|
+| Raw ingestion | `BRONZE` | Stores source records with batch and file lineage |
+| Staging | `DBT_DEV` | Reads Bronze data and standardizes source fields |
+| Intermediate | `DBT_DEV` | Ranks, deduplicates, validates and separates rejected records; prepares eligible records for reprocessing |
+| Silver | `SILVER` | Stores accepted, deduplicated business entities and quarantine tables |
+| Snapshots | `DBT_SNAPSHOTS` | Preserves tracked historical customer versions |
+| Gold | `GOLD` | Provides dimensions, facts and aggregate models for analytics |
+
+---
+
+## Repository structure
+
+```text
+.
+├── Datasets/
+│   ├── BATCH_001/
+│   │   ├── customers_001.csv
+│   │   ├── products_001.csv
+│   │   ├── orders_001.csv
+│   │   └── order_items_001.csv
+│   ├── BATCH_002/
+│   │   ├── customers_002.csv
+│   │   ├── products_002.csv
+│   │   ├── orders_002.csv
+│   │   └── order_items_002.csv
+│   ├── DOCUMENTATION/
+│   │   ├── batch_summary.csv
+│   │   ├── complete_rejection_register.csv
+│   │   ├── reprocessing_scenarios.csv
+│   │   ├── order_item_reprocessing_detail.csv
+│   │   ├── final_silver_targets.csv
+│   │   ├── financial_reconciliation_expected.csv
+│   │   ├── snapshot_scenarios.csv
+│   │   └── ...
+│   └── README.md
+│
+├── ECOMMERCE_ANALYTICS_PIPELINE/
+│   ├── 01_INFRASTRUCTURE/
+│   ├── 02_STORED_PROCEDURES/
+│   ├── 03_TASK_ORCHESTRATION/
+│   ├── 04_MONITORING/
+│   ├── 05_VALIDATION/
+│   ├── 06_CLEAN_UP/
+│   ├── 07_DEPLOYMENT_AND_DOCUMENTATION/
+│   └── Ecommerce.dash
+│
+├── Ecommerce_analytics_dbt/
+│   ├── models/
+│   │   ├── staging/
+│   │   ├── intermediate/
+│   │   ├── silver/
+│   │   └── gold/
+│   ├── snapshots/
+│   ├── tests/
+│   ├── macros/
+│   ├── dbt_project.yml
+│   ├── dbt_projects_profiles.yml
+│   └── packages.yml
+│
+└── README.md
+```
+
+### Main folder responsibilities
+
+- `Datasets/` contains the two source batches and supporting QA/reconciliation documentation.
+- `01_INFRASTRUCTURE/` contains Snowflake setup SQL and the setup notebook for the warehouse, database, schemas, file formats and stages, plus Bronze/control table definitions.
+- `02_STORED_PROCEDURES/` contains the shared file loader, four source-specific wrappers and the master-control procedure.
+- `03_TASK_ORCHESTRATION/` defines the root task, parallel loader tasks, master-control task, dbt task and task-graph setup.
+- `04_MONITORING/` contains task-history, batch-ingestion and table-inspection queries.
+- `05_VALIDATION/` contains batch validation tables, the validation procedure, the final validation task and report queries.
+- `06_CLEAN_UP/` contains cleanup scripts. These should only be used with the intended environment and an understood reset plan.
+- `07_DEPLOYMENT_AND_DOCUMENTATION/` contains deployment-order, rollback and pipeline-specific documentation.
+- `Ecommerce_analytics_dbt/` is the dbt project, including models, tests, macros and snapshots.
+
+---
+
+## Source data and batch design
+
+The project uses a shared batch ID across the source files that belong to one delivery.
 
 Examples:
 
-| Delivery | Batch ID |
-|---|---|
-| First delivery | BATCH_001 |
-| Second delivery | BATCH_002 |
-| Third delivery | BATCH_003 |
-| Fourth delivery | BATCH_004 |
+- `BATCH_001`
+- `BATCH_002`
+- `BATCH_003`
 
-The same Batch ID is used across all files belonging to that delivery.
+The shared ID makes it possible to trace a record across the ingestion and transformation layers.
 
-We do not create independent batch sequences for Customer, Product and Orders.
+### File naming convention
 
-For example, if the third delivery contains only Orders and Order Items, both are assigned BATCH_003.
+The loader procedures construct file names from the source name and the three-digit batch suffix:
 
-Customer and Product do not receive new records for that delivery.
-
-When the next delivery arrives, all files received in that delivery carry BATCH_004.
-
-## 3.2 Batch Scenarios
-
-### Batch 001 — Initial Load
-
-All four files arrive:
-
-- customers_001.csv
-- products_001.csv
-- orders_001.csv
-- order_items_001.csv
-
-All four ingestion procedures load their respective files.
-
-dbt processes the initial data.
-
-### Batch 002 — All Sources Updated
-
-New files arrive for all four sources.
-
-All four ingestion tasks identify their new files and load them.
-
-dbt processes the new/changed records and updates the analytical models.
-
-### Batch 003 — Only Orders Arrive
-
-New files:
-
-- orders_003.csv
-- order_items_003.csv
-
-No new Customer or Product files arrive.
-
-The Customer and Product ingestion tasks check their stages and skip loading.
-
-Orders and Order Items load their new files.
-
-dbt runs the complete project build, with incremental models processing the appropriate changes.
-
-### Batch 004 — All Sources Arrive Again
-
-All four source feeds have new files.
-
-All four loaders process their eligible new files.
-
-The global Batch ID is BATCH_004.
-
-## 3.3 File Identification
-
-We will not manually specify a different file path for every execution.
-
-Each source has a dedicated Snowflake stage or an appropriately organized stage path.
-
-The loading procedures identify eligible new files from the corresponding source location.
-
-Snowflake COPY INTO load history helps avoid loading previously loaded files again.
-
-We will also maintain our own ingestion-control information.
-
-Files should have unique names for each delivery. If a source needs to resend or correct a file, the correction must follow a controlled replay process rather than relying only on file-name-based load history.
-
----
-
-# 4. Snowflake Environment Setup
-
-## 4.1 Snowflake Database
-
-We will create one main database:
-
-`ONLINE_ANALYTICS_DB`
-
-It contains the following main schemas:
-
-- BRONZE
-- SILVER
-- GOLD
-- INGESTION_CONTROL
-- DBT_SCHEMA (or another deployment schema for the Snowflake dbt project object)
-
-The logical organization is:
-
-```text
-ONLINE_ANALYTICS_DB
-│
-├── BRONZE
-│
-├── SILVER
-│   ├── CUSTOMER
-│   ├── PRODUCT
-│   ├── ORDERS
-│   └── CONTROL
-│
-├── GOLD
-│   ├── CUSTOMER
-│   ├── PRODUCT
-│   ├── ORDERS
-│   ├── SHARED
-│   └── ENTERPRISE
-│
-├── INGESTION_CONTROL
-│
-└── DBT_SCHEMA
-```
-
-The actual Snowflake schema names can be implemented as separate schemas. For example, `SILVER_CUSTOMER`, `SILVER_PRODUCT`, and `SILVER_ORDERS` may be used instead of nested folder-like names.
-
-The important point is that the logical domain separation is preserved.
-
-## 4.2 Warehouse
-
-Create a warehouse for ingestion and transformation.
-
-Example:
-
-`ONLINE_ANALYTICS_WH`
-
-This warehouse will execute:
-
-- COPY INTO operations.
-- Stored procedures.
-- dbt transformations.
-- Snowflake Tasks.
-
-For a production environment, compute sizing and workload separation can be optimized later.
-
-## 4.3 File Format
-
-Create a CSV file format.
-
-It should define:
-
-- File type: CSV.
-- Field delimiter.
-- Header handling.
-- Optional field enclosure.
-- Null representation.
-- Date and timestamp parsing.
-- Error handling expectations.
-
-Example configuration:
-
-```sql
-CREATE OR REPLACE FILE FORMAT
-ONLINE_ANALYTICS_DB.BRONZE.CSV_FORMAT
-TYPE = CSV
-FIELD_DELIMITER = ','
-SKIP_HEADER = 1
-FIELD_OPTIONALLY_ENCLOSED_BY = '"'
-NULL_IF = ('NULL', 'null', '');
-```
-
-The actual date and timestamp formats must match our generated source files.
-
-## 4.4 Snowflake Stages
-
-Create internal or external stages for source delivery.
-
-For our initial project, an internal Snowflake stage is sufficient.
-
-We can use separate stages:
-
-- CUSTOMER_STAGE
-- PRODUCT_STAGE
-- ORDERS_STAGE
-- ORDER_ITEMS_STAGE
-
-Each stage receives files for its corresponding domain.
-
-Example:
-
-```sql
-CREATE STAGE CUSTOMER_STAGE;
-CREATE STAGE PRODUCT_STAGE;
-CREATE STAGE ORDERS_STAGE;
-CREATE STAGE ORDER_ITEMS_STAGE;
-```
-
-For a more structured implementation, all stages should be fully qualified with their database and schema names and should use the agreed file format.
-
----
-
-# 5. Bronze Layer Design
-
-## 5.1 Purpose of Bronze
-
-Bronze is our raw landing layer.
-
-Its purpose is to preserve source information and provide traceability.
-
-We do not perform complex business cleaning in Bronze.
-
-We load source records into their corresponding raw tables and capture ingestion metadata.
-
-## 5.2 Bronze Tables
-
-Create four raw tables:
-
-```text
-ONLINE_ANALYTICS_DB.BRONZE
-│
-├── RAW_CUSTOMERS
-├── RAW_PRODUCTS
-├── RAW_ORDERS
-└── RAW_ORDER_ITEMS
-```
-
-Each table contains the source columns plus ingestion metadata.
-
-Recommended metadata columns:
-
-| Column | Purpose |
-|---|---|
-| BATCH_ID | Delivery batch identifier |
-| SOURCE_FILE_NAME | Original file name |
-| LOADED_AT | Load timestamp |
-| SOURCE_ROW_NUMBER | Source row number, if captured |
-| INGESTION_RUN_ID | Identifier for the loader execution, if maintained |
-
-The source business columns should preserve their original values as far as practical.
-
-For raw ingestion, we should also capture rejected file/row load errors rather than silently discarding malformed records.
-
-## 5.3 Bronze Loading Procedures
-
-We create four separate stored procedures:
-
-```text
-SP_LOAD_CUSTOMERS
-SP_LOAD_PRODUCTS
-SP_LOAD_ORDERS
-SP_LOAD_ORDER_ITEMS
-```
-
-Each procedure is responsible for one source.
-
-Conceptual responsibilities:
-
-**SP_LOAD_CUSTOMERS**
-- Identify eligible new customer files.
-- Execute COPY INTO RAW_CUSTOMERS.
-- Attach the current Batch ID.
-- Capture file and row counts.
-- Record loading status.
-
-**SP_LOAD_PRODUCTS**
-- Identify eligible product files.
-- Load RAW_PRODUCTS.
-- Attach Batch ID and metadata.
-- Record loading status.
-
-**SP_LOAD_ORDERS**
-- Identify eligible order files.
-- Load RAW_ORDERS.
-- Attach Batch ID and metadata.
-- Record loading status.
-
-**SP_LOAD_ORDER_ITEMS**
-- Identify eligible order-item files.
-- Load RAW_ORDER_ITEMS.
-- Attach Batch ID and metadata.
-- Record loading status.
-
-Conceptual procedure call:
-
-```sql
-CALL SP_LOAD_ORDERS('BATCH_003');
-```
-
-The actual implementation can use dynamic SQL or static COPY INTO statements, depending on the stage design.
-
-## 5.4 Ingestion Control Table
-
-Create an ingestion-control table to track file processing.
-
-Example:
-
-`INGESTION_CONTROL.FILE_LOAD_LOG`
-
-Recommended columns:
-
-- BATCH_ID
-- SOURCE_NAME
-- FILE_NAME
-- LOAD_STATUS
-- STARTED_AT
-- COMPLETED_AT
-- ROWS_LOADED
-- ROWS_REJECTED
-- ERROR_MESSAGE
-
-Example:
-
-| Batch | Source | File | Status | Rows |
-|---|---|---|---|---:|
-| BATCH_001 | CUSTOMER | customers_001.csv | SUCCESS | 1000 |
-| BATCH_001 | PRODUCT | products_001.csv | SUCCESS | 500 |
-| BATCH_001 | ORDERS | orders_001.csv | SUCCESS | 2000 |
-| BATCH_001 | ORDER_ITEMS | order_items_001.csv | SUCCESS | 4500 |
-
-This allows us to understand which files were processed and whether a source was skipped or failed.
-
-We should also maintain a batch-level control record that identifies expected files, received files and the overall batch status.
-
-## 5.5 Difference Between No File and Failed File
-
-These situations must be handled differently:
-
-- No file expected for a source: skip successfully.
-- File expected but not received: batch should not be treated as fully ready.
-- File received and loaded successfully: SUCCESS.
-- File received but load failed: FAILED.
-- File received and empty: record the empty delivery distinctly.
-
-For example, if Orders and Order Items are required together, an Orders file arriving without its corresponding Order Items file should be treated according to our delivery contract rather than silently ignored.
-
----
-
-# 6. dbt Project Architecture
-
-## 6.1 Why dbt?
-
-dbt is responsible for transforming Bronze data into trusted Silver and business-oriented Gold models.
-
-We will maintain:
-
-- One GitHub repository.
-- One dbt project.
-- One deployed Snowflake dbt project object.
-- Separate model folders for Customer, Product and Orders.
-- A shared layer for cross-domain processing.
-- One complete dbt DAG.
-
-One project does not mean all SQL must be in one file or all domains must be transformed as one monolithic model.
-
-## 6.2 Final dbt Folder Structure
-
-```text
-online_analytics_dbt/
-│
-├── models/
-│   │
-│   ├── staging/
-│   │   ├── customer/
-│   │   │   └── stg_customers.sql
-│   │   │
-│   │   ├── product/
-│   │   │   └── stg_products.sql
-│   │   │
-│   │   └── orders/
-│   │       ├── stg_orders.sql
-│   │       └── stg_order_items.sql
-│   │
-│   ├── intermediate/
-│   │   ├── customer/
-│   │   │   ├── int_customers_ranked.sql
-│   │   │   ├── int_customers_deduplicated.sql
-│   │   │   ├── int_customers_validated.sql
-│   │   │   └── int_customers_rejected.sql
-│   │   │
-│   │   ├── product/
-│   │   │   ├── int_products_ranked.sql
-│   │   │   ├── int_products_deduplicated.sql
-│   │   │   ├── int_products_validated.sql
-│   │   │   └── int_products_rejected.sql
-│   │   │
-│   │   ├── orders/
-│   │   │   ├── int_orders_ranked.sql
-│   │   │   ├── int_orders_deduplicated.sql
-│   │   │   ├── int_orders_validated.sql
-│   │   │   ├── int_orders_rejected.sql
-│   │   │   ├── int_order_items_ranked.sql
-│   │   │   ├── int_order_items_deduplicated.sql
-│   │   │   ├── int_order_items_validated.sql
-│   │   │   └── int_order_items_rejected.sql
-│   │   │
-│   │   └── reprocessing/
-│   │       ├── int_new_customer_keys.sql
-│   │       ├── int_new_product_keys.sql
-│   │       ├── int_orders_ready_for_reprocessing.sql
-│   │       └── int_order_items_ready_for_reprocessing.sql
-│   │
-│   ├── silver/
-│   │   ├── customer/
-│   │   │   └── silver_customers.sql
-│   │   │
-│   │   ├── product/
-│   │   │   └── silver_products.sql
-│   │   │
-│   │   ├── orders/
-│   │   │   ├── silver_orders.sql
-│   │   │   └── silver_order_items.sql
-│   │   │
-│   │   └── control/
-│   │       ├── quarantine_customers.sql
-│   │       ├── quarantine_products.sql
-│   │       ├── quarantine_orders.sql
-│   │       ├── quarantine_order_items.sql
-│   │       └── reprocessing_status.sql
-│   │
-│   ├── gold/
-│   │   ├── customer/
-│   │   │   ├── dim_customer.sql
-│   │   │   └── agg_customer_metrics.sql
-│   │   │
-│   │   ├── product/
-│   │   │   ├── dim_product.sql
-│   │   │   └── agg_product_metrics.sql
-│   │   │
-│   │   ├── orders/
-│   │   │   ├── fact_orders.sql
-│   │   │   ├── fact_order_items.sql
-│   │   │   └── agg_order_metrics.sql
-│   │   │
-│   │   ├── shared/
-│   │   │   ├── dim_date.sql
-│   │   │   └── dim_geography.sql
-│   │   │
-│   │   └── enterprise/
-│   │       └── vw_enterprise_sales.sql
-│   │
-│   └── sources.yml
-│
-├── macros/
-│   ├── generate_schema_name.sql
-│   └── common_validation.sql
-│
-├── tests/
-│   ├── customer/
-│   ├── product/
-│   └── orders/
-│
-├── snapshots/
-├── analyses/
-├── dbt_project.yml
-└── packages.yml
-```
-
-This is the logical project structure. Not every model must be a permanent table. We will choose table, view, incremental or ephemeral materialization according to its purpose.
-
-## 6.3 Source Definitions
-
-`models/sources.yml` defines the four Bronze tables as dbt sources.
-
-Conceptually:
-
-- source: bronze
-- table: raw_customers
-- table: raw_products
-- table: raw_orders
-- table: raw_order_items
-
-We use `source()` to access Bronze tables and `ref()` to connect dbt models.
-
-This creates a dependency graph that dbt understands.
-
----
-
-# 7. Staging Layer
-
-Staging is the first dbt transformation layer.
-
-Its job is to read raw Bronze data and prepare it for further transformation.
-
-We create:
-
-- STG_CUSTOMERS
-- STG_PRODUCTS
-- STG_ORDERS
-- STG_ORDER_ITEMS
-
-Typical staging operations:
-
-- Rename columns consistently.
-- Cast data types.
-- Standardize dates and timestamps.
-- Trim unnecessary spaces.
-- Normalize case where appropriate.
-- Preserve business identifiers.
-- Retain Batch ID and source metadata.
-
-Staging should not perform complex business joins or final analytical calculations.
-
-Example:
-
-`STG_CUSTOMERS` reads `RAW_CUSTOMERS`.
-
-`STG_ORDER_ITEMS` reads `RAW_ORDER_ITEMS`.
-
-We preserve source traceability throughout the pipeline.
-
----
-
-# 8. Intermediate Layer — Validation and Cleaning
-
-Intermediate models perform the main data-quality and business-rule transformations.
-
-We do not assume that every record arriving from Bronze is valid.
-
-Each domain has its own validation rules.
-
-## 8.1 Customer Intermediate Processing
-
-Flow:
-
-STG_CUSTOMERS  
-→ INT_CUSTOMERS_RANKED  
-→ INT_CUSTOMERS_DEDUPLICATED  
-→ INT_CUSTOMERS_VALIDATED  
-→ Accepted records / Rejected records
-
-### Ranking
-
-When multiple versions of the same customer arrive, rank them using customer_id and last_updated_at.
-
-The latest valid source version should be selected according to the agreed source-update rules.
-
-### Deduplication
-
-Remove duplicate business records.
-
-We should distinguish exact duplicate deliveries from legitimate customer updates.
-
-A newer customer update should update the accepted customer profile rather than be rejected as an ordinary duplicate.
-
-### Validation
-
-Example rules:
-
-- customer_id must not be null.
-- Required customer name fields must be present.
-- registration_date must be valid.
-- Email must follow the expected format if supplied.
-- loyalty_points must follow the business rules.
-- membership_status must be an allowed value.
-
-### Rejected records
-
-Records failing validation are directed to customer quarantine.
-
-A customer does not need an order to be valid.
-
-## 8.2 Product Intermediate Processing
-
-Flow:
-
-STG_PRODUCTS  
-→ INT_PRODUCTS_RANKED  
-→ INT_PRODUCTS_DEDUPLICATED  
-→ INT_PRODUCTS_VALIDATED  
-→ Accepted records / Rejected records
-
-Validation examples:
-
-- product_id must not be null.
-- product_name must be present.
-- category must be valid.
-- selling_price must be non-negative.
-- cost_price must follow business rules.
-- warranty_months must be valid if supplied.
-- product_status must be allowed.
-
-A product does not need an order to be valid.
-
-Products that have never been sold remain valid product master records.
-
-## 8.3 Orders Intermediate Processing
-
-Flow:
-
-STG_ORDERS  
-→ INT_ORDERS_RANKED  
-→ INT_ORDERS_DEDUPLICATED  
-→ INT_ORDERS_VALIDATED  
-→ Accepted orders / Rejected orders
-
-Validation examples:
-
-- order_id must not be null.
-- customer_id must not be null.
-- order_date must be valid.
-- order_status must be allowed.
-- payment_status must be allowed.
-- financial amounts must follow business rules.
-- customer_id must exist in SILVER_CUSTOMERS.
-
-The final check is a cross-domain reference validation.
-
-An order referring to a missing customer cannot be accepted as a fully valid transaction.
-
-It is quarantined with a reason such as:
-
-CUSTOMER_REFERENCE_NOT_FOUND.
-
-## 8.4 Order Items Intermediate Processing
-
-Flow:
-
-STG_ORDER_ITEMS  
-→ INT_ORDER_ITEMS_RANKED  
-→ INT_ORDER_ITEMS_DEDUPLICATED  
-→ INT_ORDER_ITEMS_VALIDATED  
-→ Accepted order items / Rejected order items
-
-Validation examples:
-
-- order_item_id must not be null.
-- order_id must exist in accepted SILVER_ORDERS.
-- product_id must exist in SILVER_PRODUCTS.
-- quantity must be positive.
-- unit_price must be valid.
-- discounts and taxes must follow business rules.
-- line_total must reconcile with the agreed calculation.
-
-An order item is valid only when its parent order and referenced product are valid.
-
----
-
-# 9. Silver Layer — Trusted Business Data
-
-Silver stores cleaned, deduplicated and validated records.
-
-It is not simply one table per module.
-
-It contains separate entity models and persistent quarantine tables.
-
-## 9.1 Final Snowflake Silver Structure
-
-```text
-ONLINE_ANALYTICS_DB
-│
-└── SILVER
-    │
-    ├── CUSTOMER
-    │   ├── SILVER_CUSTOMERS
-    │   └── QUARANTINE_CUSTOMERS
-    │
-    ├── PRODUCT
-    │   ├── SILVER_PRODUCTS
-    │   └── QUARANTINE_PRODUCTS
-    │
-    ├── ORDERS
-    │   ├── SILVER_ORDERS
-    │   ├── SILVER_ORDER_ITEMS
-    │   ├── QUARANTINE_ORDERS
-    │   └── QUARANTINE_ORDER_ITEMS
-    │
-    └── CONTROL
-        └── REPROCESSING_STATUS
-```
-
-## 9.2 Customer Silver
-
-`SILVER_CUSTOMERS` contains accepted customer master records.
-
-It can be incrementally updated when new or changed customer records arrive.
-
-Customer records are independent of Orders.
-
-## 9.3 Product Silver
-
-`SILVER_PRODUCTS` contains accepted product master records.
-
-It is incrementally updated as new products or catalogue changes arrive.
-
-Product records are independent of Orders.
-
-## 9.4 Orders Silver
-
-`SILVER_ORDERS` contains accepted order headers.
-
-One row represents one order.
-
-`SILVER_ORDER_ITEMS` contains accepted order lines.
-
-One row represents one purchased product line.
-
-These are separate because their business grains are different.
-
----
-
-# 10. Cross-Domain Validation
-
-This is one of the most important parts of our project.
-
-Customer and Product data can exist independently.
-
-Orders and Order Items depend on those entities.
-
-### Example
-
-Customer Silver:
-
-| customer_id |
-|---|
-| C001 |
-| C002 |
-
-Product Silver:
-
-| product_id |
-|---|
-| P001 |
-| P002 |
-
-Orders:
-
-| order_id | customer_id |
-|---|---|
-| O001 | C001 |
-| O002 | C099 |
-
-Order Items:
-
-| order_item_id | order_id | product_id |
+| Source | Batch 001 filename | Stage |
 |---|---|---|
-| I001 | O001 | P001 |
-| I002 | O001 | P099 |
-| I003 | O002 | P001 |
+| Customers | `customers_001.csv` | `CUSTOMER_STAGE` |
+| Products | `products_001.csv` | `PRODUCT_STAGE` |
+| Orders | `orders_001.csv` | `ORDERS_STAGE` |
+| Order Items | `order_items_001.csv` | `ORDER_ITEMS_STAGE` |
 
-Validation results:
+The four source stages are in `ECOMMERCE_ANALYTICS_DB.BRONZE`.
 
-| Record | Result | Reason |
-|---|---|---|
-| O001 | Accepted | Customer exists |
-| O002 | Quarantined | Customer missing |
-| I001 | Accepted | Order and product exist |
-| I002 | Quarantined | Product missing |
-| I003 | Quarantined | Parent order not accepted |
+### Source lineage
 
-Important rules:
+The Bronze loader adds the following metadata to each loaded record:
 
-1. Do not reject valid Customer records because an Order is invalid.
-2. Do not reject valid Product records because an Order Item is invalid.
-3. A valid Order header can remain accepted even if one of its order items is invalid.
-4. An Order Item cannot be accepted when its parent Order is invalid.
-5. Cross-domain reference checks must use the accepted Silver entities.
+| Column | Meaning |
+|---|---|
+| `BATCH_ID` | Logical source delivery |
+| `SOURCE_FILE_NAME` | Source file from which the record was loaded |
+| `LOADED_AT` | File scan/load timestamp captured by the loader |
+| `SOURCE_ROW_NUMBER` | Source file row number from Snowflake file metadata |
+| `INGESTION_RUN_ID` | Identifier shared by the task-graph run |
 
-We use dbt `ref()` dependencies to enforce execution ordering.
+This lineage is retained through staging and intermediate processing and is used to trace accepted and quarantined records.
 
-For example, order validation references `silver_customers`.
+### Missing files and repeat loads
 
-Order-item validation references `silver_orders` and `silver_products`.
+The shared loader checks whether a file for the same batch/source has already loaded successfully. If so, it records a `SKIPPED` attempt rather than loading it again. A missing file is also classified as `SKIPPED` when the caught Snowflake error text indicates that the file is absent. Other exceptions are recorded as `ERROR`.
+
+The file-level attempt history is retained in `BRONZE.FILE_LOAD_LOG`. Batch-level current state is maintained in `BRONZE.BATCH_CONTROL`.
+
+A `SKIPPED` source is acceptable to the master gate. This supports deliveries where only some source domains have new files.
 
 ---
 
-# 11. Quarantine Architecture
+## Snowflake ingestion and orchestration
 
-Quarantine stores records that failed validation.
+### Control tables
 
-We will maintain one persistent quarantine table per source.
+#### `BRONZE.FILE_LOAD_LOG`
 
-We will not create a separate quarantine history table in the initial implementation.
+Stores one row per file-load attempt. It records:
 
-## 11.1 Quarantine Tables
+- Batch, source, file and stage
+- Attempt ID and pipeline run ID
+- Load status
+- Parsed and loaded row counts
+- COPY query ID
+- Error code, state and message
+- Start and completion timestamps
 
-- QUARANTINE_CUSTOMERS
-- QUARANTINE_PRODUCTS
-- QUARANTINE_ORDERS
-- QUARANTINE_ORDER_ITEMS
+A retry creates another attempt record; it does not overwrite the earlier attempt.
 
-## 11.2 Quarantine Columns
+#### `BRONZE.BATCH_CONTROL`
 
-Recommended common fields:
+Stores one current-state row per batch. It tracks:
 
-| Column | Purpose |
+- Overall batch status
+- Customer, Product, Order and Order Item loader statuses
+- Shared ingestion run ID
+- Start and completion timestamps
+- Last error message
+
+### Stored procedures
+
+| Procedure | Responsibility |
 |---|---|
-| RECORD_KEY | Business identifier |
-| BATCH_ID | Original batch |
-| SOURCE_FILE_NAME | Source file |
-| REJECTION_REASON | Why the record failed |
-| STATUS | OPEN or RESOLVED |
-| REJECTED_AT | Original rejection timestamp |
-| RESOLVED_AT | Resolution timestamp |
-| RESOLVED_BATCH_ID | Batch in which it was recovered |
-| LAST_REPROCESS_ATTEMPT_AT | Latest recovery attempt |
-| RAW_RECORD | Original record, where appropriate |
+| `SP_LOAD_SOURCE` | Shared loading logic used by the source-specific procedures |
+| `SP_LOAD_CUSTOMERS` | Loads the batch's customer file |
+| `SP_LOAD_PRODUCTS` | Loads the batch's product file |
+| `SP_LOAD_ORDERS` | Loads the batch's order file |
+| `SP_LOAD_ORDER_ITEMS` | Loads the batch's order-item file |
+| `SP_MASTER_CONTROL` | Checks the four source statuses and marks Bronze complete or failed |
 
-The original source record should remain traceable.
+The four source wrappers provide fixed source-to-table mappings to the shared loader. The shared procedure validates the batch ID, constructs the expected filename, prevents a previously successful file from being loaded again, runs `COPY INTO` and records the outcome.
 
-## 11.3 Quarantine Status
+### Task graph
 
-We use two main statuses:
+The implemented task sequence is:
 
-OPEN:
-The record is rejected and awaiting correction or missing reference data.
+```mermaid
+flowchart TD
+    A["TASK_PIPELINE_ROOT<br/>Initialize batch and run ID"]
+    B["TASK_LOAD_CUSTOMERS"]
+    C["TASK_LOAD_PRODUCTS"]
+    D["TASK_LOAD_ORDERS"]
+    E["TASK_LOAD_ORDER_ITEMS"]
+    F["TASK_MASTER_CONTROL<br/>All four loader branches complete"]
+    G["TASK_DBT_BUILD<br/>Execute dbt build"]
+    H["TASK_BATCH_VALIDATION<br/>Validate batch accounting"]
 
-RESOLVED:
-The record has passed reprocessing and has been accepted into Silver.
+    A --> B
+    A --> C
+    A --> D
+    A --> E
+    B --> F
+    C --> F
+    D --> F
+    E --> F
+    F --> G
+    G --> H
+```
 
-We update the existing quarantine record rather than deleting it.
+#### Execution responsibilities
 
-Example:
+1. `TASK_PIPELINE_ROOT` reads `batch_id` from task graph configuration, validates the `BATCH_###` format, creates a new run ID and initializes the batch-control row.
+2. The four source tasks run as parallel branches. Each calls its source loader and writes its result to the matching status column in `BATCH_CONTROL`.
+3. `TASK_MASTER_CONTROL` runs after all four loader tasks finish. `SP_MASTER_CONTROL` permits progression only when all four statuses are `SUCCESS` or `SKIPPED`.
+4. `TASK_DBT_BUILD` runs after the master-control task and executes the deployed dbt project with `DBT_BATCH_ID` set from the graph configuration.
+5. `TASK_BATCH_VALIDATION` runs after the dbt task and records the batch-accounting result.
 
-| order_id | rejection_reason | status | rejected_batch | resolved_batch |
+If a source loader returns `ERROR`, or a source status is incomplete or invalid, the master control marks the batch `BRONZE_FAILED` and raises an exception. The dbt child task is therefore not allowed to proceed through the successful master-control path.
+
+---
+
+## dbt transformation architecture
+
+The dbt project is configured in `Ecommerce_analytics_dbt/dbt_project.yml`.
+
+- Staging models are views in `DBT_DEV`.
+- Intermediate models are views in `DBT_DEV`.
+- Silver models are incremental models using `MERGE`.
+- Gold models are tables.
+- Customer snapshots are stored in `DBT_SNAPSHOTS`.
+
+The active batch is read through the dbt variable `batch_id`, populated from `DBT_BATCH_ID` at runtime.
+
+### 1. Staging layer
+
+The staging models read the four Bronze raw tables:
+
+- `stg_customers`
+- `stg_products`
+- `stg_orders`
+- `stg_order_items`
+
+They provide the first dbt transformation layer over the ingested source records and retain the source metadata needed downstream.
+
+### 2. Intermediate layer
+
+The intermediate models apply the processing steps required before records can enter Silver.
+
+For each business area, the project contains ranking, deduplication, validation and rejection models.
+
+| Domain | Ranked | Deduplicated | Validated | Rejected |
 |---|---|---|---|---|
-| O102 | CUSTOMER_NOT_FOUND | RESOLVED | BATCH_003 | BATCH_004 |
-| O103 | CUSTOMER_NOT_FOUND | OPEN | BATCH_003 | NULL |
+| Customers | `int_customers_ranked` | `int_customers_deduplicated` | `int_customers_validated` | `int_customers_rejected` |
+| Products | `int_products_ranked` | `int_products_deduplicated` | `int_products_validated` | `int_products_rejected` |
+| Orders | `int_orders_ranked` | `int_orders_deduplicated` | `int_orders_validated` | `int_orders_rejected` |
+| Order Items | `int_order_items_ranked` | `int_order_items_deduplicated` | `int_order_items_validated` | `int_order_items_rejected` |
 
-This preserves the current status and basic recovery information.
+The validation and rejection models distinguish between invalid business data, duplicate records and pending references where applicable.
 
-A status-only design does not provide a complete history of every retry event. If full audit-event tracking becomes necessary, we can add a dedicated history table later.
+### 3. Silver layer
+
+Silver stores the accepted current business records and separate quarantine tables.
+
+| Accepted model | Quarantine model | Merge key |
+|---|---|---|
+| `SILVER_CUSTOMERS` | `QUARANTINE_CUSTOMERS` | `CUSTOMER_ID` |
+| `SILVER_PRODUCTS` | `QUARANTINE_PRODUCTS` | `PRODUCT_ID` |
+| `SILVER_ORDERS` | `QUARANTINE_ORDERS` | `ORDER_ID` |
+| `SILVER_ORDER_ITEMS` | `QUARANTINE_ORDER_ITEMS` | `ORDER_ITEM_ID` |
+
+The four accepted Silver models use incremental `MERGE` materialization.
+
+Customer and Product models use `LAST_UPDATED_AT` to avoid applying an incoming version that is not newer than the existing version. Orders use `ORDER_ID` as the merge key and compare `ORDER_UPDATED_AT` when deciding whether an incoming version is eligible. Order Items use `ORDER_ITEM_ID` and insert previously unseen item IDs.
+
+### 4. Gold layer
+
+Gold models are rebuilt as tables and are organized for reporting:
+
+- Customer dimension and customer metrics
+- Product dimension and product metrics
+- Order and order-item facts
+- Order metrics
+- Shared date dimension
+
+The Gold layer is described in more detail below.
 
 ---
 
-# 12. Incremental Processing Strategy
+## Data quality and quarantine
 
-We will not repeatedly rebuild all historical records in every normal batch.
+The project separates three important outcomes.
 
-We will use incremental processing for appropriate Silver and Gold models.
+| Outcome | Meaning | Quarantine lifecycle |
+|---|---|---|
+| Valid | The record passes its applicable business and reference checks | Accepted into Silver |
+| Invalid | The record's own data fails a business validation rule | Quarantined as `CLOSED` |
+| Pending Reference | The record's data is otherwise eligible, but a required related record is not yet available | Quarantined as `OPEN` |
+| Duplicate | The record loses the applicable duplicate-resolution rule | Quarantined as `CLOSED` |
 
-## 12.1 Why Incremental Processing?
+The quarantine models preserve the original business columns, rejection details and source lineage. They also add lifecycle fields such as:
 
-Imagine:
+- `QUARANTINE_STATUS`
+- `QUARANTINED_AT`
+- `RECOVERED_IN_BATCH_ID`
+- `RESOLVED_AT`
 
-| Batch | Orders received |
-|---|---:|
-| BATCH_001 | 10,000 |
-| BATCH_002 | 15,000 |
-| BATCH_003 | 20,000 |
-| BATCH_004 | 10,000 |
+`CLOSED` represents a non-recoverable invalid/duplicate rejection in the current pending-reference workflow. It is not the same as a successfully recovered record. Successful pending-reference recovery changes the status to `RESOLVED`.
 
-After Batch 003, Bronze contains 45,000 order records.
+---
 
-Batch 004 adds another 10,000.
+## Pending-reference reprocessing
 
-Our normal Silver processing should handle the new or changed records rather than unnecessarily rebuilding all 55,000 records.
+A key feature of the project is the ability to recover records that were initially rejected because a related business record had not arrived yet.
 
-## 12.2 dbt Incremental Models
+For example:
 
-Appropriate models can use:
+1. An order arrives in `BATCH_001` with a valid-looking order payload but references a customer that is not yet present in Silver.
+2. The order is classified as `PENDING_REFERENCE` and written to `QUARANTINE_ORDERS` with status `OPEN`.
+3. A later batch loads the missing customer into `SILVER_CUSTOMERS`.
+4. `int_orders_ready_for_reprocessing` selects eligible OPEN pending-reference orders and joins them to `SILVER_CUSTOMERS`.
+5. The `silver_orders` model combines current-batch orders with eligible recovered orders, deduplicates the combined input and applies its incremental merge.
+6. After the Silver model succeeds, its `post_hook` updates the matching quarantine record to `RESOLVED`, writes the recovery batch ID and sets the resolution timestamp.
 
-- `materialized='incremental'`
-- `incremental_strategy='merge'`
-- `unique_key`
-- Batch ID or reliable change-detection logic.
+The reprocessing models are:
 
-Conceptual example:
+- `int_new_customer_keys`
+- `int_new_product_keys`
+- `int_orders_ready_for_reprocessing`
+- `int_order_items_ready_for_reprocessing`
+
+The order reprocessing model requires the customer reference to exist in Silver. The order-item reprocessing model requires both its order and product references to exist in Silver.
+
+### Order-item example
+
+An order item may be pending because its parent order or product is missing. It remains OPEN until both required references are available. Once eligible, it is combined with current-batch order items and passed to `SILVER_ORDER_ITEMS`.
+
+### Why source lineage matters
+
+A recovered record retains its original `BATCH_ID`, source file, source row number and ingestion run ID. The recovery batch is recorded separately in `RECOVERED_IN_BATCH_ID`.
+
+The post-hook matches the exact source lineage between the quarantine row and the row now present in the Silver model. It does not resolve every quarantine row that happens to share the same business ID.
+
+### Recovery lifecycle
+
+```mermaid
+flowchart TD
+    A["Record fails reference check"]
+    B["Quarantine record created<br/>PENDING_REFERENCE / OPEN"]
+    C["Later batch loads missing parent/reference"]
+    D["Ready-for-reprocessing model<br/>checks OPEN pending records"]
+    E{"All required references<br/>now available?"}
+    F["Record remains OPEN"]
+    G["Eligible record combined<br/>with current-batch records"]
+    H["Silver incremental MERGE"]
+    I["Post-hook matches exact<br/>source lineage"]
+    J["Quarantine status = RESOLVED<br/>Recovery batch and timestamp set"]
+
+    A --> B --> C --> D --> E
+    E -- "No" --> F
+    E -- "Yes" --> G --> H --> I --> J
+    F --> D
+```
+
+Invalid and duplicate records are not selected by the pending-reference recovery models.
+
+---
+
+## Customer history with dbt snapshots
+
+The project includes the snapshot:
+
+`snapshots/customer/snap_customers.sql`
+
+It uses:
+
+- Unique key: `CUSTOMER_ID`
+- Strategy: `check`
+- Tracked columns: `CITY`, `STATE`
+- Target schema: `DBT_SNAPSHOTS`
+
+This means a new historical version is created when the tracked city or state changes. Changes to fields outside the configured `check_cols` do not by themselves create a new snapshot version.
+
+The Gold `DIM_CUSTOMER` model uses the snapshot's SCD metadata to expose:
+
+- `CUSTOMER_KEY`
+- `EFFECTIVE_FROM`
+- `EFFECTIVE_TO`
+- `IS_CURRENT`
+
+This supports analysis using the current customer version while retaining historical versions for the tracked attributes.
+
+---
+
+## Gold analytical model
+
+The Gold layer is designed to provide business-friendly dimensions, facts and aggregates rather than requiring reporting tools to reconstruct operational relationships.
+
+### Dimensions
+
+| Model | Purpose |
+|---|---|
+| `DIM_CUSTOMER` | Customer attributes and snapshot-based effective dates, including current-version indicator |
+| `DIM_PRODUCT` | Product catalogue attributes |
+| `DIM_DATE` | Shared calendar dimension with day, week, month, quarter, year and calendar flags |
+
+`DIM_DATE` generates a continuous date spine covering the business-date range represented by customer registration, product launch and order dates in Silver.
+
+### Fact tables
+
+| Model | Grain / purpose |
+|---|---|
+| `FACT_ORDERS` | One row per accepted order, joined to the current customer dimension version and order date dimension |
+| `FACT_ORDER_ITEMS` | One row per accepted order item, enriched with the order's customer and date keys |
+
+`FACT_ORDER_ITEMS` calculates:
+
+- `GROSS_ITEM_AMOUNT = QUANTITY × UNIT_PRICE`
+- `NET_ITEM_AMOUNT = QUANTITY × UNIT_PRICE - ITEM_DISCOUNT + ITEM_TAX`
+
+### Aggregate models
+
+| Model | Business measures |
+|---|---|
+| `AGG_CUSTOMER_METRICS` | Order count, total order amount, average order value, first/last order date, order-item count and purchased quantity |
+| `AGG_PRODUCT_METRICS` | Orders, order items, units sold, gross sales, discounts, tax, net sales, average selling price and customer count |
+| `AGG_ORDER_METRICS` | Order-level attributes together with item counts, quantities, gross item amount, item discounts, item tax and net item amount |
+
+### Simplified analytical relationships
+
+```mermaid
+erDiagram
+    DIM_CUSTOMER ||--o{ FACT_ORDERS : customer
+    DIM_DATE ||--o{ FACT_ORDERS : order_date
+    FACT_ORDERS ||--o{ FACT_ORDER_ITEMS : contains
+    DIM_PRODUCT ||--o{ FACT_ORDER_ITEMS : product
+    DIM_DATE ||--o{ FACT_ORDER_ITEMS : order_date
+```
+
+The fact and dimension models are materialized as Gold tables. They are the primary curated data interface for downstream analytics.
+
+---
+
+## Batch validation
+
+The project includes a batch-level validation process that runs after the dbt build.
+
+### Validation tables
+
+Both tables are in `ECOMMERCE_ANALYTICS_DB.BRONZE`:
+
+- `BATCH_VALIDATION_SUMMARY` — one summary row per validation execution.
+- `BATCH_VALIDATION_DETAILS` — one row per entity for each validation execution.
+
+Each execution receives a new `VALIDATION_ID`, so manual and automatic validation history is retained.
+
+### Two validation boundaries
+
+**1. Source to Bronze**
+
+For each of the four sources, the procedure compares successful file-load evidence (`ROWS_PARSED` and `ROWS_LOADED`) with the corresponding Bronze raw-table count for the selected batch.
+
+**2. Bronze to Silver / quarantine**
+
+Each Bronze row is accounted for using its exact source lineage. The dispositions are:
+
+- Silver accepted
+- Invalid quarantine
+- Duplicate quarantine
+- Open pending-reference quarantine
+- Superseded by a later/current Silver version under a different lineage
+- Unaccounted
+
+The accounting equation is:
+
+```text
+Bronze records
+  = Silver accepted
+  + Invalid
+  + Duplicate
+  + Open pending reference
+  + Superseded
+  + Unaccounted
+```
+
+Resolved pending-reference rows are not counted again as OPEN pending. When a recovered record is represented in Silver under its original lineage, it is counted as Silver accepted.
+
+Open pending-reference records are valid accounted dispositions; their existence alone does not make the batch validation fail. The validation fails when Source-to-Bronze evidence does not reconcile or Bronze records remain unaccounted.
+
+### Automatic and manual validation
+
+The automatic task is:
+
+`BRONZE.TASK_BATCH_VALIDATION`
+
+It runs after `TASK_DBT_BUILD` and calls:
+
+`BRONZE.SP_RUN_BATCH_VALIDATION(batch_id, 'AUTOMATIC')`
+
+A historical batch can also be revalidated manually by calling the procedure with the desired batch ID and `MANUAL` mode. Manual validation is allowed only when the batch is recorded as `BRONZE_COMPLETED`.
+
+Example:
 
 ```sql
-{{ config(
-    materialized='incremental',
-    incremental_strategy='merge',
-    unique_key='order_id'
-) }}
-
-SELECT *
-FROM {{ ref('int_orders_validated') }}
-
-{% if is_incremental() %}
-WHERE batch_id = '{{ var("batch_id") }}'
-{% endif %}
+CALL ECOMMERCE_ANALYTICS_DB.BRONZE.SP_RUN_BATCH_VALIDATION(
+    'BATCH_001',
+    'MANUAL'
+);
 ```
 
-This is illustrative, not final production SQL.
+Use the report queries in:
 
-Our actual implementation must also account for:
-- New records.
-- Changed records.
-- Multiple updates within a batch.
-- Late-arriving records.
-- Rejected records that later become valid.
-- Duplicate prevention.
-- Source corrections and replay.
-
-A simple Batch ID filter is not sufficient for every model.
-
-## 12.3 Initial Load and Subsequent Loads
-
-First execution:
-
-- Build the initial Silver dataset from available Bronze history.
-- Populate the initial Gold models.
-
-Later executions:
-
-- Process new or changed records.
-- Preserve previously accepted data.
-- Update existing records when required.
-- Reprocess eligible quarantine records.
-- Update affected Gold outputs.
-
-A deliberate historical backfill or full rebuild can still process the full dataset.
+`ECOMMERCE_ANALYTICS_PIPELINE/05_VALIDATION/04_manual_validation_and_reports.sql`
 
 ---
 
-# 13. Quarantine Recovery — Reprocessing Strategy
+## Monitoring
 
-We have chosen Approach B: reprocess unresolved quarantine records rather than repeatedly rechecking all historical Bronze data.
+The repository includes SQL reports for operational checks.
 
-## 13.1 Example: Missing Customer
-
-BATCH_003 contains:
-
-| order_id | customer_id |
+| File | What it shows |
 |---|---|
-| O101 | C001 |
-| O102 | C099 |
+| `04_MONITORING/01_task_execution_report.sql` | Task graph run, task states, timings, query IDs and errors |
+| `04_MONITORING/02_batch_ingestion_report.sql` | Batch-level source statuses and file attempts for the current pipeline run |
+| `04_MONITORING/03_each_table_data_check.sql` | Inspection queries for Bronze, dbt intermediate models, Silver, quarantine, Gold and snapshots |
+| `05_VALIDATION/04_manual_validation_and_reports.sql` | Latest batch validation summary, entity-level detail and validation history |
 
-C001 exists in Silver Customers.
+These scripts are intended for investigation and verification. They do not replace the task graph's orchestration or the validation procedure.
 
-C099 does not.
+---
 
-Therefore:
+## Dashboard and BI consumption
 
-- O101 is accepted.
-- O102 is stored in QUARANTINE_ORDERS with OPEN status.
+The repository contains:
 
-## 13.2 Customer Arrives in Batch 004
+`ECOMMERCE_ANALYTICS_PIPELINE/Ecommerce.dash`
 
-The next Customer source delivers:
+This is a Snowflake dashboard definition titled **E-commerce Sales Dashboard**. Its Overview tab contains eight tiles:
 
-| customer_id | first_name |
-|---|---|
-| C099 | Kiran |
+**Scorecards**
+- Total Customers
+- Total Products
+- Total Orders
+- Total Amount
 
-C099 is validated and accepted into SILVER_CUSTOMERS.
+**Charts**
+- Sales by City
+- Sales by Category
+- Sales over Year
+- Sales by Payment Method
 
-Now we do not need to scan all historical Orders.
+The dashboard SQL reads from the Gold dimensions and facts, including `DIM_CUSTOMER`, `DIM_PRODUCT`, `FACT_ORDERS` and `FACT_ORDER_ITEMS`.
 
-We identify the newly accepted customer key C099.
+The Gold layer is also structured for consumption by BI tools such as Power BI. A Power BI `.pbix` report is not included in the repository archive inspected for this README; the dashboard file present here is the Snowflake `.dash` definition.
 
-Then we search the unresolved quarantine records for orders referencing C099.
+---
 
-O102 becomes eligible for reprocessing.
+## Running a batch
 
-## 13.3 Recovery Process
+The SQL scripts are organized for deployment and execution in the numbered folder order. Use the existing Snowflake environment and dbt project configuration.
 
-1. Identify newly accepted Customer IDs.
-2. Identify unresolved quarantined Orders referencing those IDs.
-3. Revalidate the candidate records.
-4. Check all other business rules.
-5. Insert or merge valid records into SILVER_ORDERS.
-6. Mark the quarantine record RESOLVED.
-7. Record the resolution batch and timestamp.
+### 1. Prepare the Snowflake environment
 
-The same process applies to missing Products and Order Items.
+The setup notebook is:
 
-## 13.4 Reprocessing Folder
+`ECOMMERCE_ANALYTICS_PIPELINE/01_INFRASTRUCTURE/E_setup.ipynb`
 
-We maintain:
+It creates or selects the project warehouse and database, creates the main schemas, defines the CSV file formats and creates the four source stages.
 
-```text
-intermediate/
-│
-└── reprocessing/
-    ├── int_new_customer_keys.sql
-    ├── int_new_product_keys.sql
-    ├── int_orders_ready_for_reprocessing.sql
-    └── int_order_items_ready_for_reprocessing.sql
+The other infrastructure scripts define the Bronze raw tables and ingestion-control tables.
+
+### 2. Deploy stored procedures
+
+Run the SQL files in `02_STORED_PROCEDURES` in this order:
+
+1. `00_shared_loader.sql`
+2. `01_load_customers.sql`
+3. `02_load_products.sql`
+4. `03_load_orders.sql`
+5. `04_load_order_items.sql`
+6. `05_master_control.sql`
+
+### 3. Deploy the task graph
+
+Create the task definitions in this order:
+
+1. `03_TASK_ORCHESTRATION/01_root_task.sql`
+2. `03_TASK_ORCHESTRATION/02_loader_tasks.sql`
+3. `03_TASK_ORCHESTRATION/03_master_control_task.sql`
+4. `03_TASK_ORCHESTRATION/04_dbt_task_integration.sql`
+
+Create the validation tables and procedure from `05_VALIDATION` before creating/resuming the final validation task. Then use `03_TASK_ORCHESTRATION/05_task_graph_setup.sql` to resume the graph after the definitions and prerequisites are in place.
+
+The task-graph setup script contains a manual execution example. Change the batch ID to the intended batch before running it.
+
+### 4. Place source files in the stages
+
+Upload the batch's files to their corresponding stages, following the exact filename convention. For example, `BATCH_001` uses:
+
+- `customers_001.csv`
+- `products_001.csv`
+- `orders_001.csv`
+- `order_items_001.csv`
+
+### 5. Execute the root task
+
+Only the root task is manually started for a normal orchestrated batch run. Supply the batch ID in the task graph configuration:
+
+```sql
+EXECUTE TASK ECOMMERCE_ANALYTICS_DB.BRONZE.TASK_PIPELINE_ROOT
+  USING CONFIG=$${"batch_id":"BATCH_001"}$$
+  AWAIT;
 ```
 
-These models identify records eligible for recovery.
+The task graph passes the same batch ID to the loaders and dbt child task. The dbt task supplies it as `DBT_BATCH_ID`.
 
-The final updates to Silver and quarantine status require controlled persistent writes, using appropriate incremental MERGE logic or a Snowflake stored procedure/custom dbt operation where necessary.
+### 6. Monitor and validate
 
-We must ensure that a record is not inserted twice and that a resolved record does not return to OPEN without a new rejection event.
+After execution:
 
-## 13.5 Important Dependency
+1. Review `01_task_execution_report.sql` for the task graph result.
+2. Review `02_batch_ingestion_report.sql` for source statuses and file-level outcomes.
+3. Review the Bronze, Silver, quarantine, snapshot and Gold models using `03_each_table_data_check.sql`.
+4. Review the automatic batch validation result in `BATCH_VALIDATION_SUMMARY` and `BATCH_VALIDATION_DETAILS`.
 
-If a Customer arrives without any new Orders, the reprocessing logic must still run.
-
-Otherwise, older Orders waiting for that Customer would remain quarantined unnecessarily.
-
-Similarly, newly arrived Products must trigger re-evaluation of relevant quarantined Order Items.
+Do not run overlapping task-graph executions for the same batch. `BATCH_CONTROL` is a one-row-per-batch current-state table, while `FILE_LOAD_LOG` retains file-attempt history.
 
 ---
 
-# 14. Gold Layer — Dimensional Modelling
+## Dataset summary
 
-Gold is designed for analytical consumption.
+The repository contains two source batches.
 
-Silver contains trusted business entities and transactions.
+| Source | Batch 001 | Batch 002 | Total |
+|---|---:|---:|---:|
+| Customers | 31 | 19 | 50 |
+| Products | 42 | 19 | 61 |
+| Orders | 328 | 146 | 474 |
+| Order Items | 978 | 429 | 1,407 |
+| **Total** | **1,379** | **613** | **1,992** |
 
-Gold organizes them into dimensions, facts and aggregations.
+The dataset documentation records:
 
-## 14.1 Final Gold Structure
+- 59 intentional invalid records
+- 30 intentional duplicate-loser records
+- 89 intentional invalid/duplicate-loser records in total
+- 4.47% of the 1,992 raw rows represented by those invalid and duplicate-loser cases
 
-```text
-ONLINE_ANALYTICS_DB
-│
-└── GOLD
-    │
-    ├── CUSTOMER
-    │   ├── DIM_CUSTOMER
-    │   └── AGG_CUSTOMER_METRICS
-    │
-    ├── PRODUCT
-    │   ├── DIM_PRODUCT
-    │   └── AGG_PRODUCT_METRICS
-    │
-    ├── ORDERS
-    │   ├── FACT_ORDERS
-    │   ├── FACT_ORDER_ITEMS
-    │   └── AGG_ORDER_METRICS
-    │
-    ├── SHARED
-    │   ├── DIM_DATE
-    │   └── DIM_GEOGRAPHY
-    │
-    └── ENTERPRISE
-        └── VW_ENTERPRISE_SALES
-```
+### Expected accepted Silver population after Batch 002
 
-## 14.2 Customer Analytics
+| Entity | Batch 001 origin | Batch 002 new origin | Final distinct target |
+|---|---:|---:|---:|
+| Customers | 28 | 12 | 40 |
+| Products | 39 | 16 | 55 |
+| Orders | 315 | 135 | 450 |
+| Order Items | 945 | 405 | 1,350 |
 
-### DIM_CUSTOMER
+For customers, Batch 002 also includes four updates to existing customer IDs; the final distinct customer target remains 40.
 
-Contains descriptive customer information.
+### Reprocessing scenarios represented in the data
 
-Possible columns:
+The documented Batch 001 pending-reference scenarios include:
 
-- customer_key
-- customer_id
-- customer_name
-- customer_type
-- membership_status
-- city
-- state
-- country
-- registration_date
-- preferred_payment_method
+- 5 orders waiting for customers
+- 15 order-item rows waiting for orders
+- 12 order-item rows waiting for products
 
-`customer_key` is a warehouse surrogate key.
+Batch 002 supplies the missing references, allowing the five orders and 27 order-item rows to be recovered.
 
-`customer_id` is the original business identifier.
+The data also includes records intentionally left pending for a future batch:
 
-SCD Type 2 can be introduced if historical customer changes must be tracked.
+- 1 order waiting for customer `CUST041`
+- 3 order-item rows waiting for the future order
 
-We will not automatically introduce SCD Type 2 for every attribute.
+These records demonstrate that pending records can remain OPEN until their required references arrive.
 
-### AGG_CUSTOMER_METRICS
+### Customer snapshot scenario
 
-Contains customer-level analytical measures.
+The dataset documentation expects changes to `CITY` and `STATE` for `CUST001`, `CUST002` and `CUST003` to create new snapshot versions. A name/email-only update for `CUST004` is not expected to create a new version because those fields are not in the snapshot's `check_cols`.
 
-Possible metrics:
-
-- Total orders.
-- Total spending.
-- Average order value.
-- Last order date.
-- Repeat purchase count.
-- Customer lifetime value, with an agreed definition.
-
-## 14.3 Product Analytics
-
-### DIM_PRODUCT
-
-Contains descriptive product information.
-
-Possible columns:
-
-- product_key
-- product_id
-- product_name
-- brand
-- category
-- sub_category
-- product_status
-- launch_date
-
-### AGG_PRODUCT_METRICS
-
-Contains:
-
-- Units sold.
-- Total revenue.
-- Number of orders containing the product.
-- Average selling price.
-- Revenue by category.
-- Product performance.
-
-## 14.4 Order Analytics
-
-We maintain two facts because they represent different grains.
-
-### FACT_ORDERS
-
-**Grain:** One row per order.
-
-Possible fields:
-
-- order_key
-- order_id
-- customer_key
-- order_date_key
-- order_status
-- payment_status
-- shipping_fee
-- order_discount
-- tax_amount
-- order_total_amount
-
-### FACT_ORDER_ITEMS
-
-**Grain:** One row per purchased product line.
-
-Possible fields:
-
-- order_item_key
-- order_item_id
-- order_id
-- product_key
-- order_date_key
-- quantity
-- unit_price
-- item_discount
-- item_tax
-- line_total
-
-The Order Item fact provides product-level transaction details.
-
-The Order fact provides order-level transaction details.
-
-We must not sum order-level amounts after joining them to multiple order item rows without accounting for the different grains.
-
-## 14.5 Shared Dimensions
-
-### DIM_DATE
-
-A common date dimension can be used by multiple analytical models.
-
-It can contain:
-
-- Date key.
-- Calendar date.
-- Day.
-- Month.
-- Month name.
-- Quarter.
-- Year.
-- Week.
-- Weekend indicator.
-
-### DIM_GEOGRAPHY
-
-We can create this if our business reporting needs a reusable geographic hierarchy.
-
-It can contain:
-
-- Geography key.
-- City.
-- State.
-- Country.
-- Region.
-- Territory.
-
-For the initial design, city/state/country can remain attributes in Customer and Order data. A separate geography dimension should be introduced only when it adds analytical value.
-
-A shared dimension is also called a conformed dimension because it provides consistent definitions across analytical areas.
-
-## 14.6 Enterprise Analytics
-
-### VW_ENTERPRISE_SALES
-
-Combines the appropriate facts and dimensions to support cross-domain reporting.
-
-Example questions:
-
-- Revenue by customer segment.
-- Revenue by product category.
-- Sales by customer city.
-- Top-selling categories by region.
-- Customer purchasing trends.
-- Product performance among different customer segments.
-
-We should build Enterprise analytics from the correct facts and dimensions rather than blindly joining separate aggregation tables with different grains.
+The dataset QA documentation and expected results are in `Datasets/DOCUMENTATION/`. These are dataset-level expected outcomes; actual Snowflake/dbt execution results should be checked in the deployed environment.
 
 ---
 
-# 15. Power BI Architecture
+## Configuration and security
 
-Power BI consumes Gold-layer analytical models.
+- The dbt project configuration is in `Ecommerce_analytics_dbt/dbt_project.yml`.
+- The dbt profile configuration file in this repository is named `dbt_projects_profiles.yml`.
+- Do not commit Snowflake passwords, private keys, access tokens or other credentials.
+- Use an appropriately scoped Snowflake role for deployment and runtime rather than relying on broad administrative privileges in a production environment.
+- Protect customer information and restrict access to fields that contain personal data.
+- Keep source files and operational logs under the access controls required by the environment.
+- The repository `.gitignore` excludes common local dbt outputs and local credential files such as `profiles.yml` and `.env`.
 
-We will create an integrated semantic model with appropriate relationships and measures.
-
-Recommended dashboard pages:
-
-## Page 1: Customer Analytics
-
-KPIs:
-- Total customers.
-- Active customers.
-- Customer segments.
-- Average customer spending.
-- Repeat purchase rate.
-
-Charts:
-- Customers by city.
-- Customers by membership status.
-- Customer spending distribution.
-- Customer purchase trends.
-
-## Page 2: Product Analytics
-
-KPIs:
-- Total products.
-- Total units sold.
-- Total product revenue.
-- Best-selling products.
-
-Charts:
-- Revenue by category.
-- Units sold by product.
-- Brand performance.
-- Monthly product sales.
-
-## Page 3: Order and Sales Analytics
-
-KPIs:
-- Total orders.
-- Total revenue.
-- Average order value.
-- Completed orders.
-- Cancelled orders.
-
-Charts:
-- Monthly revenue.
-- Order status distribution.
-- Payment method distribution.
-- Sales trends.
-
-## Page 4: Enterprise Analytics
-
-KPIs:
-- Overall revenue.
-- Total customers.
-- Total orders.
-- Average order value.
-
-Charts:
-- Revenue by customer segment.
-- Revenue by product category.
-- Regional performance.
-- Customer and product analysis.
-
-Power BI relationships must preserve the fact-table grains.
-
-We should avoid many-to-many relationships and ambiguous filter paths unless they are deliberately designed.
-
-For financial measures, use the agreed definitions and avoid double-counting order-level amounts.
-
-Power BI refresh is a separate operation. We must configure its schedule or trigger after successful Gold processing. Snowflake Tasks do not automatically refresh Power BI unless an integration or supported refresh mechanism is configured.
+The profile values and credentials required to connect to a real Snowflake account must be configured in the user's environment. Placeholder account/user values in a repository profile are not usable credentials.
 
 ---
 
-# 16. Complete dbt Execution Flow
+## Important implementation notes
 
-The dbt project contains all three domains and the shared analytical layer.
-
-We deploy one Snowflake dbt project object.
-
-During development, we can selectively execute models using dbt selectors.
-
-Examples:
-
-```bash
-dbt build --select path:models/staging/customer
-```
-
-```bash
-dbt build --select path:models/silver/customer
-```
-
-```bash
-dbt build --select path:models/gold
-```
-
-For the production batch execution, our initial recommendation is:
-
-```bash
-DBT_BATCH_ID=BATCH_003 dbt build --target prod
-```
-
-The exact mechanism for passing batch context to a Snowflake dbt project execution must be configured and tested. The project object must receive the equivalent variable/environment configuration supported by its deployment setup.
-
-The complete build considers all selected models in dependency order.
-
-However, incremental models process only the appropriate changes according to their SQL logic.
+1. **Batch IDs:** The root task expects the format `BATCH_###`, for example `BATCH_001`.
+2. **Source file names:** The shared loader constructs filenames from the source name and the three-digit batch suffix. Keep filenames consistent with that convention.
+3. **Partial source deliveries:** A source file can be `SKIPPED` when it is absent or has already loaded successfully. The master gate accepts `SUCCESS` and `SKIPPED`; `ERROR` blocks the dbt task path.
+4. **Incremental processing:** Silver models use `MERGE` with entity-specific business keys. Customer and Product updates use `LAST_UPDATED_AT`; Orders use `ORDER_UPDATED_AT`; Order Items use `ORDER_ITEM_ID`.
+5. **Reprocessing:** Pending-reference records are selected only while OPEN and only become eligible when the required related Silver records exist. Quarantine status is updated by the post-hook after the corresponding Silver model runs.
+6. **Customer history:** The customer snapshot tracks `CITY` and `STATE`, not every customer attribute.
+7. **Validation:** Batch validation checks source-to-Bronze loading and Bronze-to-Silver/quarantine accounting. It is not a substitute for every business-specific dbt test or financial reconciliation test.
+8. **Dataset QA versus runtime:** The documentation includes programmatically checked dataset expectations. Those expectations should not be presented as proof that a fresh Snowflake deployment has been executed; use Snowflake task history, dbt results and validation tables for runtime evidence.
+9. **Cleanup:** Review the cleanup and rollback scripts before use. Do not run cleanup against a shared or production environment without confirming the exact objects and data-reset scope.
 
 ---
 
-# 17. Final Snowflake Orchestration Architecture
+## Project outcome
 
-We have agreed to use Snowflake Tasks for orchestration.
+This repository brings together batch ingestion, task orchestration, dbt-based transformation, incremental Silver processing, quarantine and recovery, customer history, Gold analytical modelling and batch accounting validation.
 
-We do not need an external orchestrator for the initial project.
-
-## 17.1 One-Time Setup
-
-The following are created and deployed once initially:
-
-1. Database and schemas.
-2. Warehouse.
-3. CSV file format.
-4. Source stages.
-5. Bronze tables.
-6. Ingestion-control tables.
-7. Four Bronze loading procedures.
-8. Snowflake Task graph.
-9. dbt project object.
-
-These objects are not recreated for every batch.
-
-When code changes, we redeploy the relevant procedures or dbt project files as required.
-
-## 17.2 Task Architecture
-
-We maintain:
-
-- One root task.
-- Four source-specific ingestion tasks.
-- One downstream dbt task.
-
-Conceptual structure:
-
-```text
-TASK_START_INGESTION
-          |
-          |
-    ---------------------
-    |        |          |
-    |        |          |
- CUSTOMER  PRODUCT    ORDERS
-  TASK      TASK       TASK
-                       |
-                  ORDER_ITEMS
-                    TASK
-    ---------------------
-          |
-          |
-     TASK_DBT_BUILD
-```
-
-For clarity, the four ingestion tasks are parallel branches after the root task:
-
-```text
-                    ROOT TASK
-                        |
-        --------------------------------
-        |          |          |        |
-     CUSTOMER   PRODUCT    ORDERS   ORDER_ITEMS
-       TASK       TASK      TASK       TASK
-        |          |          |        |
-        --------------------------------
-                        |
-                   DBT BUILD TASK
-```
-
-The root task starts the batch and establishes its Batch ID.
-
-Each ingestion task calls its corresponding stored procedure.
-
-The procedures check their source locations and load eligible new files.
-
-If a source has no expected new file, its task records the skip/no-data result and completes successfully.
-
-If an expected file is missing or a load fails, the batch must not proceed as though ingestion succeeded.
-
-The downstream dbt task starts only after the required ingestion tasks have completed successfully.
-
-## 17.3 Task Responsibilities
-
-### TASK_START_INGESTION
-
-- Start the scheduled delivery cycle.
-- Create or register a unique Batch ID.
-- Record the batch start time.
-- Establish which source deliveries are expected.
-
-### TASK_LOAD_CUSTOMERS
-
-- Check Customer stage.
-- Identify new eligible files.
-- Call SP_LOAD_CUSTOMERS.
-- Record load status.
-
-### TASK_LOAD_PRODUCTS
-
-- Check Product stage.
-- Identify new eligible files.
-- Call SP_LOAD_PRODUCTS.
-- Record load status.
-
-### TASK_LOAD_ORDERS
-
-- Check Orders stage.
-- Identify new eligible files.
-- Call SP_LOAD_ORDERS.
-- Record load status.
-
-### TASK_LOAD_ORDER_ITEMS
-
-- Check Order Items stage.
-- Identify new eligible files.
-- Call SP_LOAD_ORDER_ITEMS.
-- Record load status.
-
-### TASK_DBT_BUILD
-
-- Wait for the required ingestion branches.
-- Execute the deployed dbt project.
-- Pass the current Batch ID.
-- Build the full project using the production target.
-- Update Silver and Gold models.
-- Execute the configured tests.
-- Record execution results.
-
-The task graph should have correct parent-child relationships and should be resumed/enabled appropriately after creation.
-
-## 17.4 Example Batch 003 Execution
-
-Assume only Orders and Order Items arrive.
-
-1. Root task starts BATCH_003.
-2. Customer task checks its stage and skips.
-3. Product task checks its stage and skips.
-4. Orders task loads new order files.
-5. Order Items task loads new order-item files.
-6. All required ingestion branches complete successfully.
-7. dbt build starts.
-8. Customer and Product models execute according to their configured incremental logic.
-9. Orders models process new/changed records.
-10. Order Items models process new/changed records.
-11. Quarantine logic identifies invalid references.
-12. Reprocessing logic evaluates eligible unresolved records.
-13. Gold models update.
-14. Batch status is recorded.
-
-## 17.5 Example Batch 004 Execution
-
-Assume all four sources arrive.
-
-1. Root task starts BATCH_004.
-2. All four ingestion tasks find new files.
-3. All four Bronze loading procedures execute.
-4. The dbt build starts after successful ingestion.
-5. Customer and Product Silver models process their updates.
-6. Orders and Order Items validate against the latest accepted Customer and Product records.
-7. Previously quarantined records referencing newly arrived customers/products are considered for recovery.
-8. Gold models are updated.
-9. Batch status is finalized.
-
----
-
-# 18. Complete End-to-End Architecture Diagram
-
-```text
-                   SOURCE SYSTEMS
-                         |
-       -----------------------------------------
-       |          |          |                |
-    CUSTOMER   PRODUCT    ORDERS         ORDER ITEMS
-       |          |          |                |
-       -----------------------------------------
-                         |
-                   CSV FILES
-                         |
-                   SNOWFLAKE
-                         |
-                   SOURCE STAGES
-                         |
-                BRONZE INGESTION TASKS
-                         |
-              FOUR STORED PROCEDURES
-                         |
-                  BRONZE TABLES
-                         |
-       -----------------------------------------
-       |          |          |                |
- RAW_CUSTOMERS RAW_PRODUCTS RAW_ORDERS RAW_ORDER_ITEMS
-       |          |          |                |
-       -----------------------------------------
-                         |
-                    dbt PROJECT
-                         |
-                    STAGING
-                         |
-                  INTERMEDIATE
-                         |
-             VALIDATION AND DEDUPLICATION
-                         |
-           --------------------------------
-           |                              |
-     ACCEPTED RECORDS                REJECTED RECORDS
-           |                              |
-         SILVER                       QUARANTINE
-           |                              |
-           |                     REPROCESSING WHEN
-           |                     REFERENCES ARRIVE
-           |                              |
-           ----------- RECOVERY ----------
-                         |
-                    GOLD LAYER
-                         |
-       -----------------------------------------
-       |          |          |                |
-    CUSTOMER   PRODUCT     ORDERS        ENTERPRISE
-    ANALYTICS  ANALYTICS  ANALYTICS       ANALYTICS
-       |          |          |                |
-       -----------------------------------------
-                         |
-                      POWER BI
-                         |
-                  BUSINESS REPORTS
-```
-
----
-
-# 19. Development and Production Approach
-
-We will maintain a controlled development workflow.
-
-## Development
-
-- Developers work on their assigned domain folders.
-- SQL changes are committed to GitHub.
-- dbt models are tested in the development target.
-- Model dependencies are validated.
-- Pull requests are reviewed before production deployment.
-
-## Production
-
-- Approved code is deployed to the Snowflake dbt project object.
-- Snowflake Tasks execute the production ingestion and transformation flow.
-- Production data is stored in the agreed schemas.
-- Execution results are monitored through Snowflake task history, ingestion-control records and dbt execution results.
-
-One dbt project and one repository keep the three modules integrated while allowing different team members to work on separate folders.
-
----
-
-# 20. Error Handling and Operational Monitoring
-
-We should monitor errors at each stage.
-
-### Ingestion errors
-
-Examples:
-- Missing file.
-- Invalid CSV structure.
-- Incorrect data types.
-- Failed COPY INTO.
-- Duplicate or unexpected file delivery.
-
-### Silver errors
-
-Examples:
-- Missing customer ID.
-- Duplicate product ID.
-- Invalid order amount.
-- Missing Customer reference.
-- Missing Product reference.
-- Missing parent Order.
-
-### Gold errors
-
-Examples:
-- Incorrect dimension relationships.
-- Duplicate fact grain.
-- Incorrect aggregation.
-- Financial reconciliation failures.
-
-### Orchestration errors
-
-Examples:
-- Task failure.
-- Stored procedure failure.
-- dbt build failure.
-- Incomplete batch.
-- Power BI refresh failure.
-
-We should maintain batch-level and file-level statuses so the team can identify exactly where a failure occurred.
-
-A failed task must be safely retryable.
-
-Retries must not duplicate Bronze, Silver, Gold or quarantine records.
-
----
-
-# 21. Team Responsibilities
-
-The project has three business domains, but all members work within one integrated platform.
-
-A possible division:
-
-| Team area | Main responsibilities |
-|---|---|
-| Customer domain | Customer source, staging, validation, Silver, customer Gold |
-| Product domain | Product source, staging, validation, Silver, product Gold |
-| Orders domain | Orders and Order Items, cross-domain validation, facts and sales Gold |
-| Shared responsibilities | Snowflake setup, orchestration, integration, testing, Power BI, documentation |
-
-If the team has exactly three members, the shared responsibilities can be divided according to each member's workload.
-
-All members must understand the shared keys, batch handling, quarantine design and dependencies because their modules connect to one another.
-
----
-
-# 22. Final Architecture Decisions
-
-| Component | Final decision |
-|---|---|
-| Source design | Four independent CSV feeds |
-| Business domains | Customer, Product, Orders |
-| Order grain | One row per order |
-| Order Item grain | One row per order line |
-| Batch strategy | One global Batch ID per delivery |
-| File detection | Automatic new-file identification |
-| Bronze | Four raw tables |
-| Ingestion | Four separate stored procedures |
-| Orchestration | Snowflake Task graph |
-| dbt project | One project for all domains |
-| Staging | Separate staging models |
-| Intermediate | Separate domain validation and deduplication models |
-| Silver | Cleaned and integrated entity tables |
-| Cross-domain validation | dbt joins and dependency graph |
-| Quarantine | Four persistent source-specific tables |
-| Quarantine status | OPEN and RESOLVED |
-| Recovery | Reprocess only eligible unresolved records |
-| Silver processing | Incremental MERGE where appropriate |
-| Gold | Dimensions, facts and aggregations |
-| Shared dimensions | Date and Geography when justified |
-| Enterprise analytics | Cross-domain integrated models |
-| BI | Power BI dashboards |
-| Deployment | GitHub-controlled development and production |
-
----
-
-# 23. Implementation Roadmap
-
-We should implement the project in the following order.
-
-**Phase 1 — Source Data Preparation**
-- Finalize CSV schemas.
-- Define primary and business keys.
-- Define relationships.
-- Generate realistic synthetic data.
-- Create multiple batch deliveries.
-- Include controlled data-quality issues.
-
-**Phase 2 — Snowflake Foundation**
-- Create database and schemas.
-- Create warehouse.
-- Create stages and file format.
-- Create Bronze tables.
-- Create ingestion-control tables.
-
-**Phase 3 — Bronze Ingestion**
-- Create four loading procedures.
-- Implement automatic file detection.
-- Add Batch ID handling.
-- Implement file-level logging.
-- Test initial and subsequent deliveries.
-
-**Phase 4 — dbt Foundation**
-- Configure the dbt project.
-- Define Bronze sources.
-- Create staging models.
-- Configure schema and materialization rules.
-
-**Phase 5 — Customer and Product Silver**
-- Create intermediate models.
-- Implement ranking and deduplication.
-- Implement validations.
-- Create accepted Silver outputs.
-- Create persistent quarantine handling.
-
-**Phase 6 — Orders Silver**
-- Implement order-header validation.
-- Implement order-item validation.
-- Validate customer and product references.
-- Separate valid and invalid records.
-- Implement quarantine and recovery logic.
-
-**Phase 7 — Gold**
-- Create dimensions.
-- Create facts.
-- Create aggregations.
-- Create shared dimensions where required.
-- Create enterprise analytics.
-
-**Phase 8 — Orchestration**
-- Deploy the dbt project object.
-- Create the root task.
-- Create four ingestion child tasks.
-- Create the downstream dbt task.
-- Configure batch context.
-- Test dependencies and retries.
-
-**Phase 9 — Power BI**
-- Connect to Gold.
-- Create the semantic model.
-- Configure relationships and measures.
-- Build dashboards.
-- Configure refresh.
-
-**Phase 10 — End-to-End Testing**
-- Initial load.
-- Full second batch.
-- Orders-only third batch.
-- All-sources fourth batch.
-- Missing Customer recovery.
-- Missing Product recovery.
-- Duplicate records.
-- Invalid financial records.
-- Task failure and retry.
-- Historical data preservation.
-
----
-
-# 24. Conclusion
-
-The Online Shopping Analytics project is designed as a domain-based, batch-oriented analytical data platform.
-
-Four independent source datasets feed Snowflake Bronze. Snowflake stored procedures load the source data, and Snowflake Tasks orchestrate the ingestion process.
-
-One integrated dbt project transforms Bronze data through staging and intermediate models, validates the business entities, and creates trusted Silver data.
-
-Invalid records are retained in source-specific quarantine tables with OPEN and RESOLVED statuses. When missing reference data arrives in a later batch, only the eligible unresolved records are reprocessed.
-
-Gold provides dimensional models, facts and business aggregations. Enterprise analytics combines the three domains for cross-business reporting.
-
-Finally, Power BI consumes Gold data to deliver customer, product, order and enterprise dashboards.
-
-The architecture is designed to support:
-
-- Independent business domains.
-- Incremental batch processing.
-- Reliable source traceability.
-- Cross-domain data validation.
-- Recoverable rejected records.
-- Reusable analytical dimensions.
-- Integrated business reporting.
-- Controlled development and production deployment.
-
-**The central design principle is that we preserve the source data, validate each business domain independently, integrate related transactions carefully, and expose only trusted business data to the analytical layer.**
+The result is a traceable analytics pipeline that can process new source deliveries, preserve source lineage, account for rejected records, recover eligible pending references and publish curated data for e-commerce reporting.
